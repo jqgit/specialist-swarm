@@ -2,7 +2,7 @@
 
 *A travel-planning agent swarm by team **Watson & Bain**.*
 
-A coordinator agent briefs five specialist agents, which run **in parallel**. A Budget Analyst then checks their numbers, and the coordinator turns everything into one day-by-day itinerary. All of it streams live into a web page you can put on the projector.
+A coordinator agent briefs five specialist agents, which work **in dependency order**: Flights first, then Hotels, then the other three in parallel. A Budget Analyst then checks their numbers, and the coordinator turns everything into one day-by-day itinerary. All of it streams live into a web page you can put on the projector.
 
 | Agent | Job |
 |---|---|
@@ -27,7 +27,7 @@ cp travel_swarm/.env.example travel_swarm/.env   # then paste the class key into
 Open **http://localhost:8765**, fill in the trip, and hit **Launch the swarm**.
 
 - **Live (Claude):** real calls to `claude-opus-5-5`. The full run takes about 1-2 minutes.
-- **Demo (scripted):** plays back a recorded-style run in about 20 seconds. It needs no API key and no wifi, so it's a good backup for the demo.
+- **Demo (scripted):** plays back a recorded-style run in about 25 seconds. It needs no API key and no wifi, so it's a good backup for the demo.
 
 ## Two-minute demo script
 
@@ -35,8 +35,7 @@ Open **http://localhost:8765**, fill in the trip, and hit **Launch the swarm**.
 2. **Launch (15s):** Type a destination (try one a classmate shouts out) and hit Launch.
 3. **Narrate the phases (60s):** These are the pills at the top of the page.
    - **Brief:** the Trip Lead writes a brief for each specialist.
-   - **Parallel:** watch all five cards go amber at once and the dots fly down the wires. That's the swarm: five specialists working simultaneously, each in its own lane.
-   - **Cross-check:** the specialists read each other's drafts and fix the seams: restaurants near the chosen hotel, the airport transfer timed to the flight. Flights go first, then Hotels, then the rest, so nobody plans around a stale draft. Each "Changes:" note shows up in *Behind the scenes*.
+   - **Specialists, in waves:** Flights goes first and fixes the timing. Hotels builds on the flights and fixes the base. Then Activities, Food & Dining and Local Logistics go amber together and plan around both. Each "Builds on:" note in *Behind the scenes* shows how a specialist used its teammates' work.
    - **Budget loop:** the totals are added up in code, not by the model. If the trip is over budget, the Trip Lead sends the two costliest specialists back with a dollar target (up to 2 rounds). Set a tight budget (e.g. $3,000 for Lisbon) to show it.
    - **Budget check:** one agent reviews everyone else's numbers. Specialists don't grade their own work.
    - **Itinerary:** the coordinator synthesises it all into one decisive plan.
@@ -45,7 +44,7 @@ Open **http://localhost:8765**, fill in the trip, and hit **Launch the swarm**.
 ## Where things live
 
 - `agents.py`: every agent's prompt. Edit these to change the behaviour, or add an agent to `SPECIALISTS`.
-- `server.py`: the orchestration (brief → parallel fan-out → budget → synthesis) and the event stream.
+- `server.py`: the orchestration (brief → specialist waves → budget loop → budget check → synthesis) and the event stream.
 - `demo_script.py`: the scripted output for Demo mode.
 - `static/index.html`: the whole interface.
 

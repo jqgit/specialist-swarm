@@ -73,8 +73,9 @@ def extract_json(text: str):
 
 
 def changes_note(text: str, limit: int = 160) -> str:
-    """The specialist's one-line '**Changes:** ...' note, shortened for the log."""
-    m = re.search(r"\*\*Changes:\*\*\s*(.+)", text)
+    """The specialist's one-line '**Builds on:** ...' or '**Changes:** ...'
+    note, shortened for the log."""
+    m = re.search(r"\*\*(?:Builds on|Changes):\*\*\s*(.+)", text)
     if not m:
         return ""
     note = m.group(1).strip()
@@ -239,38 +240,27 @@ class Swarm:
                     data[key], prose[key] = d, p
             self.publish(data)
 
-        # 2a. First drafts, in parallel
-        self.emit(type="phase", phase=2, label="Specialists working in parallel")
-        for s in agents.SPECIALISTS:
-            self.emit(type="handoff", src="coordinator", dst=s["key"])
-            self.log(f"Trip Lead → {s['name']}: delegated", s["key"])
-        run_round(list(specs), lambda key: (
-            f"Traveller request:\n{trip}\n\n"
-            f"Brief from the Trip Lead:\n{brief}\n\n"
-            f"Do your part as the {specs[key]['name']} specialist.", None,
-        ), "first draft delivered")
-
-        # 2b. Loop 1: cross-check. Each specialist reads its teammates' drafts
-        # and revises its own so the plan hangs together. Runs in waves
-        # (agents.CROSS_CHECK_WAVES) so later waves build on settled drafts.
-        self.emit(type="phase", phase=2, label="Specialists cross-checking each other's drafts")
-        self.log("Trip Lead → all specialists: share drafts, align your plans", "coordinator")
-        settled: set = set()
-        for wave in agents.CROSS_CHECK_WAVES:
+        # 2. Specialists in dependency waves (agents.WAVES): Flights, then
+        # Hotels, then the rest in parallel. Each wave builds on the settled
+        # drafts of the waves before it, so one pass gives a consistent plan.
+        self.emit(type="phase", phase=2, label="Specialists working in dependency order")
+        for i, wave in enumerate(agents.WAVES, 1):
+            names = " + ".join(specs[k]["name"] for k in wave)
+            self.log(f"Wave {i}: {names}"
+                     + (" (building on " + ", ".join(specs[k]["name"] for k in prose) + ")"
+                        if prose else ""), "coordinator")
             for k in wave:
                 self.emit(type="handoff", src="coordinator", dst=k)
-            drafts = {k: report(k) for k in specs}  # snapshot: the wave sees the same drafts
+                self.log(f"Trip Lead → {specs[k]['name']}: delegated", k)
+            settled = [report(k) for k in specs if k in prose]  # snapshot for the wave
             run_round(wave, lambda key: (
                 f"Traveller request:\n{trip}\n\n"
                 f"Brief from the Trip Lead:\n{brief}\n\n"
-                f"Your draft:\n{drafts[key]}\n\n"
-                "Your teammates' drafts:\n"
-                + "\n\n".join((drafts[k].replace("### ", "### SETTLED: ", 1) if k in settled else drafts[k])
-                              for k in specs if k != key)
-                + f"\n\n{agents.CROSS_CHECK_TASK}",
-                {"stage": "cross_check"},
-            ), "revised after cross-check")
-            settled.update(wave)
+                f"Do your part as the {specs[key]['name']} specialist.\n\n"
+                + ("Settled by your teammates:\n" + "\n\n".join(settled)
+                   + f"\n\n{agents.BUILD_ON_TASK}" if settled else agents.LANES),
+                {"stage": "wave"} if settled else None,
+            ), "draft delivered")
 
         # 3. Loop 2: budget. Totals are summed in Python, never by the model.
         self.emit(type="phase", phase=3, label="Budget loop: checking the exact totals")
