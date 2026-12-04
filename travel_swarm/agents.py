@@ -103,7 +103,10 @@ SPECIALISTS = [
             "interests, each with a one-line why, typical cost per person and "
             "whether to book ahead. Add one hidden gem. "
             "End with a line 'ESTIMATED ACTIVITIES TOTAL: $X' for the party. "
-            "Max ~120 words, short markdown bullets."
+            "Max ~120 words, short markdown bullets. In the JSON, give every "
+            "activity a date within the trip (it feeds a calendar export): "
+            "spread them across different days, none before the travellers "
+            "arrive or on the day they fly home."
             + JSON_RULE + ACTIVITIES_SCHEMA
         ),
     },
@@ -169,9 +172,13 @@ COORDINATOR_FINAL_SYSTEM = (
     "their work into the final trip plan the travellers will receive. "
     "Structure (markdown):\n"
     "## Trip at a glance  (3 bullets: where to stay, how to fly, total cost vs budget)\n"
-    "## Day-by-day itinerary  (one ### heading per day, 2-4 bullets each, "
-    "weaving in the activities, food spots and logistics)\n"
+    "## Day-by-day itinerary  (2-4 bullets per day, weaving in the "
+    "activities, food spots and logistics)\n"
     "## Before you go  (4-5 bullet checklist: bookings, visas, packing)\n"
+    "Day headings feed a calendar export, so write each one EXACTLY as "
+    "'### Day 1: <short title>' (counting from the departure day), or "
+    "'### Days 4-5: <short title>' when grouping days. No dates or other "
+    "text before the colon.\n"
     "Be decisive: pick one option where specialists gave two. Don't repeat "
     "every detail; the specialists' reports are shown alongside yours. "
     "If the trip is long, group later days. Max ~450 words."
