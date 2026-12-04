@@ -4,22 +4,30 @@ Text is templated on the trip form so it looks tailored. Numbers are
 illustrative. Live mode replaces all of this with real Claude output.
 """
 
+from __future__ import annotations
+
 import json
 import random
 import time
 from datetime import date, timedelta
 
 
-def _fmt(t: str, trip: dict) -> str:
+def _costs(trip: dict) -> dict:
+    """Scripted first-draft totals per specialist."""
+    n = int(trip["nights"])
+    p = int(trip["travelers"]) if str(trip["travelers"]).isdigit() else 2
+    return {"flights": 780 * p, "hotels": 210 * n, "activities": 95 * p * min(n, 5),
+            "food": 70 * p * n, "logistics": 25 * n + 120}
+
+
+def _fmt(t: str, trip: dict, costs: dict | None = None) -> str:
     n = int(trip["nights"])
     p = int(trip["travelers"]) if str(trip["travelers"]).isdigit() else 2
     b = int(trip["budget"]) if str(trip["budget"]).isdigit() else 5000
     city = trip["destination"].split(",")[0]
-    flights = 780 * p
-    lodging = 210 * n
-    acts = 95 * p * min(n, 5)
-    food = 70 * p * n
-    local = 25 * n + 120
+    c = {**_costs(trip), **(costs or {})}  # live loop totals override the script
+    flights, lodging, acts = c["flights"], c["hotels"], c["activities"]
+    food, local = c["food"], c["logistics"]
     total = flights + lodging + acts + food + local
     diff = b - total
     return t.format(
@@ -198,14 +206,38 @@ def _structured(key: str, trip: dict):
     return None
 
 
-def stream(key: str, trip: dict):
-    """Yield the scripted text in small chunks with human-ish pacing."""
-    time.sleep(random.uniform(0.3, 1.2))
-    text = _fmt(SCRIPTS[key], trip)
+# One-line notes for the scripted cross-check round
+CROSS_CHECK_NOTES = {
+    "flights": "**Changes:** none. Flights land mid-morning, so Activities kept day 1 light.",
+    "hotels": "**Changes:** none. Confirmed the central base the team is now planning around.",
+    "activities": "**Changes:** walking tour now starts from the Hotels pick, and the day trip moved off the arrival day after reading Flights.",
+    "food": "**Changes:** swapped the tavern for one five minutes from the Hotels pick, and put the market food hall on arrival night.",
+    "logistics": "**Changes:** the airport transfer now goes to the Hotels pick, and the transit card covers the Activities day-trip train.",
+}
+
+
+def stream(key: str, trip: dict, stage: str | None = None,
+           target: int | None = None, costs: dict | None = None):
+    """Yield the scripted text in small chunks with human-ish pacing.
+    stage="cross_check" or "budget_cut" scripts the two coordination loops."""
+    time.sleep(random.uniform(0.3, 1.2) if stage is None else random.uniform(0.2, 0.5))
+    if stage == "budget_cut" and target is not None:
+        costs = {key: target}
+    text = _fmt(SCRIPTS[key], trip, costs)
     block = _structured(key, trip)
+    if block and costs and key in costs:
+        block["total_estimate"] = costs[key]
+    if stage == "cross_check":
+        text = CROSS_CHECK_NOTES.get(key, "**Changes:** none.") + "\n\n" + text
+    elif stage == "budget_cut" and target is not None:
+        saved = _costs(trip)[key] - target
+        text = (f"**Changes:** swapped to the value options and dropped one paid extra, "
+                f"saving ${saved:,}.\n\n" + text)
     if block:
         text += "\n\n```json\n" + json.dumps(block, indent=2) + "\n```"
+    # Revisions stream faster so the whole demo stays short
+    step, pause = (3, (0.03, 0.09)) if stage is None else (8, (0.01, 0.03))
     words = text.split(" ")
-    for i in range(0, len(words), 3):
-        yield " ".join(words[i:i + 3]) + (" " if i + 3 < len(words) else "")
-        time.sleep(random.uniform(0.03, 0.09))
+    for i in range(0, len(words), step):
+        yield " ".join(words[i:i + step]) + (" " if i + step < len(words) else "")
+        time.sleep(random.uniform(*pause))

@@ -21,7 +21,11 @@
 **Reviewer (runs after the specialists):**
 - 💰 **Budget Analyst**: builds a cost table by category from the specialists' estimates, compares the grand total to the budget, and gives the 2 least painful cuts if over budget or one upgrade if under. Specialists don't grade their own work.
 
-**The flow:** Brief → parallel fan-out to the 5 specialists → budget check → itinerary.
+**The flow:** Brief → parallel fan-out to the 5 specialists → cross-check loop → budget loop → budget check → itinerary.
+
+**Coordination loops:**
+- **Cross-check:** each specialist reads its teammates' drafts and revises its own so the plan fits together. It runs in waves: Flights first, then Hotels, then Activities, Food & Dining and Local Logistics in parallel. When two drafts overlap, the specialist whose lane it is keeps it.
+- **Budget loop:** the totals are summed in code. If the trip is over budget, the Trip Lead sends the two costliest specialists back with a dollar target, up to 2 rounds.
 
 **The trigger:** A trip request entered in the web page (`static/index.html`): origin, destination, dates, number of travellers, budget (USD), and interests/notes. Default example: New York → Lisbon, 10-15 April 2027, 2 travellers, $5,000, "food, history, a day trip to the coast, not too rushed".
 

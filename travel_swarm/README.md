@@ -27,7 +27,7 @@ cp travel_swarm/.env.example travel_swarm/.env   # then paste the class key into
 Open **http://localhost:8765**, fill in the trip, and hit **Launch the swarm**.
 
 - **Live (Claude):** real calls to `claude-opus-5-5`. The full run takes about 1-2 minutes.
-- **Demo (scripted):** plays back a recorded-style run in about 12 seconds. It needs no API key and no wifi, so it's a good backup for the demo.
+- **Demo (scripted):** plays back a recorded-style run in about 20 seconds. It needs no API key and no wifi, so it's a good backup for the demo.
 
 ## Two-minute demo script
 
@@ -36,6 +36,8 @@ Open **http://localhost:8765**, fill in the trip, and hit **Launch the swarm**.
 3. **Narrate the phases (60s):** These are the pills at the top of the page.
    - **Brief:** the Trip Lead writes a brief for each specialist.
    - **Parallel:** watch all five cards go amber at once and the dots fly down the wires. That's the swarm: five specialists working simultaneously, each in its own lane.
+   - **Cross-check:** the specialists read each other's drafts and fix the seams: restaurants near the chosen hotel, the airport transfer timed to the flight. Flights go first, then Hotels, then the rest, so nobody plans around a stale draft. Each "Changes:" note shows up in *Behind the scenes*.
+   - **Budget loop:** the totals are added up in code, not by the model. If the trip is over budget, the Trip Lead sends the two costliest specialists back with a dollar target (up to 2 rounds). Set a tight budget (e.g. $3,000 for Lisbon) to show it.
    - **Budget check:** one agent reviews everyone else's numbers. Specialists don't grade their own work.
    - **Itinerary:** the coordinator synthesises it all into one decisive plan.
 4. **Payoff (30s):** Scroll to the final plan. "Seven agents, one itinerary, in under two minutes."
