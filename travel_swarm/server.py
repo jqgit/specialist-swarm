@@ -11,6 +11,8 @@ Stdlib only apart from the `anthropic` SDK. Events go to the browser over
 Server-Sent Events (SSE) at /api/run.
 """
 
+from __future__ import annotations
+
 import json
 import os
 import queue
@@ -70,6 +72,42 @@ def extract_json(text: str):
         return None, prose
 
 
+def changes_note(text: str, limit: int = 160) -> str:
+    """The specialist's one-line '**Changes:** ...' note, shortened for the log."""
+    m = re.search(r"\*\*Changes:\*\*\s*(.+)", text)
+    if not m:
+        return ""
+    note = m.group(1).strip()
+    return note if len(note) <= limit else note[:limit].rsplit(" ", 1)[0] + "…"
+
+
+def to_int(v):
+    """'4,500' / 4500.0 / '$4500' -> 4500; anything unparseable -> None."""
+    try:
+        return int(round(float(str(v).replace(",", "").replace("$", "").strip())))
+    except (TypeError, ValueError):
+        return None
+
+
+def cost_by_specialist(data: dict) -> dict:
+    """Each specialist's total_estimate from its JSON, skipping missing ones."""
+    out = {}
+    for key, d in data.items():
+        t = to_int((d or {}).get("total_estimate"))
+        if t is not None and t >= 0:
+            out[key] = t
+    return out
+
+
+def cut_targets(costs: dict, over: int, n: int = 2) -> dict:
+    """Pick the n costliest parts and split the overspend between them in
+    proportion to their cost, plus 5% headroom. Returns {key: new_target}."""
+    top = sorted(costs, key=costs.get, reverse=True)[:n]
+    pool = sum(costs[k] for k in top) or 1
+    need = over * 1.05
+    return {k: max(0, int(costs[k] - need * costs[k] / pool)) // 10 * 10 for k in top}
+
+
 def trip_text(trip: dict) -> str:
     return (
         f"Travellers: {trip['travelers']} from {trip['origin']}\n"
@@ -102,12 +140,13 @@ class Swarm:
         self.emit(type="log", msg=msg, agent=agent)
 
     # ---- one agent call -----------------------------------------------
-    def call(self, key: str, system: str, user: str, effort: str, max_tokens=4000) -> str:
+    def call(self, key: str, system: str, user: str, effort: str, max_tokens=4000,
+             demo: dict | None = None) -> str:
         self.emit(type="status", agent=key, state="working")
         text = ""
         try:
             if self.mode == "demo":
-                for chunk in demo_script.stream(key, self.trip):
+                for chunk in demo_script.stream(key, self.trip, **(demo or {})):
                     text += chunk
                     self.emit(type="delta", agent=key, text=chunk)
             else:
@@ -133,6 +172,20 @@ class Swarm:
             self.log(f"{key} failed: {e}", key)
         return text
 
+    def publish(self, data: dict):
+        """Send the latest structured trip data to the UI."""
+        self.structured.update({
+            "trip": self.trip,
+            "flights": data.get("flights"),
+            "hotels": data.get("hotels"),
+            "activities": data.get("activities"),
+            "additional_info": {
+                "food": data.get("food"),
+                "logistics": data.get("logistics"),
+            },
+        })
+        self.emit(type="structured", data=self.structured)
+
     # ---- orchestration ------------------------------------------------
     def run(self):
         try:
@@ -152,59 +205,122 @@ class Swarm:
             f"Traveller request:\n{trip}", effort="low",
         )
 
-        # 2. Specialists in parallel
+        specs = {s["key"]: s for s in agents.SPECIALISTS}
+        data: dict = {}   # key -> parsed JSON (or None)
+        prose: dict = {}  # key -> reply text without the JSON block
+
+        def report(key: str) -> str:
+            d = data.get(key)
+            return (f"### {specs[key]['name']}\n{prose.get(key, '')}\n"
+                    + (f"Data: {json.dumps(d)}" if d else ""))
+
+        def run_round(keys, task_for, label: str):
+            """Run the given specialists in parallel. A revision that fails or
+            loses its JSON keeps the specialist's previous draft."""
+            def one(key):
+                spec = specs[key]
+                user, demo = task_for(key)
+                if key in prose:  # a revision: start the card afresh
+                    self.emit(type="clear", agent=key)
+                out = self.call(key, spec["system"], user, effort="low", demo=demo)
+                self.emit(type="handoff", src=key, dst="coordinator")
+                note = changes_note(out)
+                self.log(f"{spec['name']} → Trip Lead: {label}"
+                         + (f": {note}" if note else ""), key)
+                return key, out
+            with ThreadPoolExecutor(max_workers=len(keys)) as pool:
+                for key, out in pool.map(one, keys):
+                    d, p = extract_json(out)
+                    if d is None and key in prose:
+                        self.log(f"{specs[key]['name']}: revision unusable, keeping first draft", key)
+                        continue
+                    if d is None:
+                        self.log(f"{specs[key]['name']}: no valid JSON block found", key)
+                    data[key], prose[key] = d, p
+            self.publish(data)
+
+        # 2a. First drafts, in parallel
         self.emit(type="phase", phase=2, label="Specialists working in parallel")
         for s in agents.SPECIALISTS:
             self.emit(type="handoff", src="coordinator", dst=s["key"])
             self.log(f"Trip Lead → {s['name']}: delegated", s["key"])
+        run_round(list(specs), lambda key: (
+            f"Traveller request:\n{trip}\n\n"
+            f"Brief from the Trip Lead:\n{brief}\n\n"
+            f"Do your part as the {specs[key]['name']} specialist.", None,
+        ), "first draft delivered")
 
-        def run_specialist(spec):
-            user = (
+        # 2b. Loop 1: cross-check. Each specialist reads its teammates' drafts
+        # and revises its own so the plan hangs together. Runs in waves
+        # (agents.CROSS_CHECK_WAVES) so later waves build on settled drafts.
+        self.emit(type="phase", phase=2, label="Specialists cross-checking each other's drafts")
+        self.log("Trip Lead → all specialists: share drafts, align your plans", "coordinator")
+        settled: set = set()
+        for wave in agents.CROSS_CHECK_WAVES:
+            for k in wave:
+                self.emit(type="handoff", src="coordinator", dst=k)
+            drafts = {k: report(k) for k in specs}  # snapshot: the wave sees the same drafts
+            run_round(wave, lambda key: (
                 f"Traveller request:\n{trip}\n\n"
                 f"Brief from the Trip Lead:\n{brief}\n\n"
-                f"Do your part as the {spec['name']} specialist."
-            )
-            out = self.call(spec["key"], spec["system"], user, effort="low")
-            self.emit(type="handoff", src=spec["key"], dst="coordinator")
-            self.log(f"{spec['name']} → Trip Lead: report delivered", spec["key"])
-            return spec, out
+                f"Your draft:\n{drafts[key]}\n\n"
+                "Your teammates' drafts:\n"
+                + "\n\n".join((drafts[k].replace("### ", "### SETTLED: ", 1) if k in settled else drafts[k])
+                              for k in specs if k != key)
+                + f"\n\n{agents.CROSS_CHECK_TASK}",
+                {"stage": "cross_check"},
+            ), "revised after cross-check")
+            settled.update(wave)
 
-        with ThreadPoolExecutor(max_workers=len(agents.SPECIALISTS)) as pool:
-            results = list(pool.map(run_specialist, agents.SPECIALISTS))
-
-        # Pull each specialist's structured JSON out of its reply
-        data, prose = {}, {}
-        for s, out in results:
-            data[s["key"]], prose[s["key"]] = extract_json(out)
-            if data[s["key"]] is None:
-                self.log(f"{s['name']}: no valid JSON block found", s["key"])
-        self.structured = {
-            "trip": self.trip,
-            "flights": data.get("flights"),
-            "hotels": data.get("hotels"),
-            "activities": data.get("activities"),
-            "additional_info": {
-                "food": data.get("food"),
-                "logistics": data.get("logistics"),
-            },
-        }
+        # 3. Loop 2: budget. Totals are summed in Python, never by the model.
+        self.emit(type="phase", phase=3, label="Budget loop: checking the exact totals")
+        cap = to_int(self.trip["budget"])
+        rounds = []
+        for rnd in range(agents.MAX_BUDGET_ROUNDS + 1):
+            costs = cost_by_specialist(data)
+            total = sum(costs.values())
+            rounds.append({"round": rnd, "total": total, "costs": costs})
+            if cap is None or len(costs) < len(specs):
+                self.log("Budget loop skipped: missing a budget or a specialist's total", "budget")
+                break
+            if total <= cap:
+                self.log(f"Total ${total:,} is within the ${cap:,} budget ✔", "budget")
+                break
+            if rnd == agents.MAX_BUDGET_ROUNDS:
+                self.log(f"Still ${total - cap:,} over after {rnd} rounds; "
+                         "Budget Analyst will suggest the final cuts", "budget")
+                break
+            targets = cut_targets(costs, total - cap)
+            self.log(f"Round {rnd + 1}: ${total:,} is ${total - cap:,} over the "
+                     f"${cap:,} budget, sending back "
+                     + ", ".join(specs[k]["name"] for k in targets), "coordinator")
+            for k, t in targets.items():
+                self.emit(type="handoff", src="coordinator", dst=k)
+                self.log(f"Trip Lead → {specs[k]['name']}: cut from ${costs[k]:,} to ${t:,}", k)
+            team = {k: report(k) for k in specs}
+            run_round(list(targets), lambda key: (
+                f"Traveller request:\n{trip}\n\n"
+                f"Your current draft:\n{team[key]}\n\n"
+                "The rest of the team's plan:\n"
+                + "\n\n".join(team[k] for k in specs if k != key) + "\n\n"
+                + agents.BUDGET_CUT_TASK.format(target=targets[key], current=costs[key]),
+                {"stage": "budget_cut", "target": targets[key]},
+            ), "trimmed to budget")
+        self.structured["budget_loop"] = {"budget": cap, "rounds": rounds}
         self.emit(type="structured", data=self.structured)
-        self.log("Structured trip data assembled", "coordinator")
-        # Downstream agents read the prose plus compact JSON
-        reports = "\n\n".join(
-            f"### {s['name']}\n{prose[s['key']]}\n"
-            + (f"Data: {json.dumps(data[s['key']])}" if data[s["key"]] else "")
-            for s, _ in results
-        )
 
-        # 3. Budget check
-        self.emit(type="phase", phase=3, label="Budget Analyst checking the numbers")
+        reports = "\n\n".join(report(k) for k in specs)
+        final_costs = rounds[-1]["costs"]
+        exact = "\n".join(f"- {specs[k]['name']}: ${v:,}" for k, v in final_costs.items())
+        exact += f"\n- Total: ${sum(final_costs.values()):,} (budget ${cap or 0:,})"
+
         self.emit(type="handoff", src="coordinator", dst="budget")
-        self.log("Trip Lead → Budget Analyst: all reports", "budget")
+        self.log("Trip Lead → Budget Analyst: final reports + exact totals", "budget")
         budget = self.call(
             "budget", agents.BUDGET["system"],
-            f"Traveller request:\n{trip}\n\nSpecialist reports:\n{reports}",
-            effort="low",
+            f"Traveller request:\n{trip}\n\nSpecialist reports:\n{reports}\n\n"
+            f"Exact totals (computed, use these):\n{exact}",
+            effort="low", demo={"costs": final_costs},
         )
         self.emit(type="handoff", src="budget", dst="coordinator")
         self.log("Budget Analyst → Trip Lead: budget verdict", "budget")
@@ -216,7 +332,7 @@ class Swarm:
             "final", agents.COORDINATOR_FINAL_SYSTEM,
             f"Traveller request:\n{trip}\n\nSpecialist reports:\n{reports}\n\n"
             f"### Budget Analyst\n{budget}",
-            effort="medium", max_tokens=8000,
+            effort="medium", max_tokens=8000, demo={"costs": final_costs},
         )
         self.structured["budget_summary_markdown"] = budget
         self.structured["itinerary_markdown"] = final

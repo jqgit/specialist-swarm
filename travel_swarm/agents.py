@@ -151,7 +151,8 @@ BUDGET = {
         "You are the Budget Analyst in a travel-planning swarm. You receive the "
         "travellers' budget and every specialist's recommendation. Produce: a "
         "markdown table of cost by category (Flights, Lodging, Activities, Food, "
-        "Local transport) using the specialists' estimates, the grand total, "
+        "Local transport) using the exact totals you are given (don't redo "
+        "the arithmetic), the grand total, "
         "and the difference vs. budget. If over budget, give the 2 cuts that "
         "save the most with least pain; if under, suggest one upgrade. "
         "Max ~150 words besides the table."
@@ -182,6 +183,48 @@ COORDINATOR_FINAL_SYSTEM = (
     "Be decisive: pick one option where specialists gave two. Don't repeat "
     "every detail; the specialists' reports are shown alongside yours. "
     "If the trip is long, group later days. Max ~450 words."
+)
+
+
+# ---- Coordination loops (run by server.py) -------------------------------
+# Loop 1, cross-check: after the first parallel round, every specialist reads
+# its teammates' drafts and revises its own so the plan fits together.
+# Loop 2, budget: if the exact total (summed in Python) is over budget, the
+# Trip Lead sends the costliest specialists back with a dollar target.
+
+MAX_BUDGET_ROUNDS = 2
+
+# Cross-check runs in dependency order: flights fix the timing, the hotel
+# fixes the base, then everyone else plans around both, in parallel.
+# (All five at once let Flights and Hotels each adjust to the other's OLD
+# draft, which left a night with no hotel.)
+CROSS_CHECK_WAVES = [["flights"], ["hotels"], ["activities", "food", "logistics"]]
+
+CROSS_CHECK_TASK = (
+    "Your teammates have filed their drafts (below). Drafts marked SETTLED "
+    "were already revised this round: plan around them, don't contradict "
+    "them. Revise YOUR draft "
+    "so the whole plan fits together. Examples: restaurants and activities near "
+    "the hotel the Hotels specialist chose; nothing big on the arrival day if "
+    "flights land late; the airport transfer goes to the chosen hotel. Keep "
+    "what already works and don't take over a teammate's job.\n"
+    "Everyone revises at the same time, so settle overlaps by lane: if two "
+    "drafts cover the same thing, the owner keeps it and the other drops it. "
+    "Owners: food tours, markets and restaurants = Food & Dining; sights, "
+    "tours and day trips = Activities; transfers and transit = Local "
+    "Logistics; where to stay = Hotels; air travel = Flights.\n"
+    "Start your reply with one line: '**Changes:** <what you changed and why, "
+    "naming the teammate>' or '**Changes:** none'. Then give your full revised "
+    "reply in the same format as before, including the closing JSON block."
+)
+
+BUDGET_CUT_TASK = (
+    "The trip is over budget. The Trip Lead needs your part to cost at most "
+    "${target:,} for the whole party (it's ${current:,} now). Swap to cheaper "
+    "options that keep the travellers' priorities; say plainly what they give "
+    "up. Start with one line: '**Changes:** <what you cut, saving $X>'. Then "
+    "give your full revised reply in the same format as before, with the new "
+    "total in the estimate line and in the JSON block."
 )
 
 

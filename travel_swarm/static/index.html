@@ -756,6 +756,7 @@ function launch(e) {
     const ev = JSON.parse(m.data);
     if (ev.type === "status") setStatus(ev.agent, ev.state);
     else if (ev.type === "delta") addDelta(ev.agent, ev.text);
+    else if (ev.type === "clear") { text[ev.agent] = ""; addDelta(ev.agent, ""); }  // specialist is revising
     else if (ev.type === "structured") renderData(ev.data);
     else if (ev.type === "log") log(ev.msg, ev.agent);
     else if (ev.type === "phase") { setPhase(ev.phase); log(ev.label, "", "phase-ev"); }
@@ -781,7 +782,7 @@ function setMode(m) {
   document.getElementById("demoBtn").classList.toggle("on", m === "demo");
   document.getElementById("modeNote").textContent = m === "live"
     ? "7 real Claude agents · about 1–2 minutes"
-    : hasCreds ? "Scripted run · no API calls · about 12 seconds"
+    : hasCreds ? "Scripted run · no API calls · about 20 seconds"
                : "No API key on the server, so Demo only. Add one to travel_swarm/.env.";
 }
 
