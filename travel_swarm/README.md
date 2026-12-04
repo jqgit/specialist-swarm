@@ -19,8 +19,8 @@ A coordinator agent briefs five specialist agents, which run **in parallel**. A 
 ```bash
 git clone https://github.com/jqgit/specialist-swarm.git
 cd specialist-swarm
-python3 -m venv .venv && .venv/bin/pip install anthropic
-export ANTHROPIC_API_KEY="sk-ant-..."     # optional: without it, only Demo mode works
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+cp travel_swarm/.env.example travel_swarm/.env   # then put your key in .env (git-ignored)
 .venv/bin/python travel_swarm/server.py
 ```
 

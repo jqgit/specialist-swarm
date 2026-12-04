@@ -4,7 +4,8 @@ Bon Voyagents web server (team Watson & Bain).
     cd travel_swarm
     ../.venv/bin/python server.py          # then open http://localhost:8765
 
-Live mode calls Claude (needs ANTHROPIC_API_KEY or `ant auth login`).
+Live mode calls Claude. Put ANTHROPIC_API_KEY in travel_swarm/.env (see
+.env.example); a key exported in the shell or `ant auth login` also works.
 Demo mode replays a scripted run, so the class demo works with no key / no wifi.
 
 Stdlib only apart from the `anthropic` SDK. Events go to the browser over
@@ -24,6 +25,20 @@ from urllib.parse import parse_qs, urlparse
 
 import agents
 import demo_script
+
+# API key lives in travel_swarm/.env (git-ignored). Load it before any agent
+# client is created, so every agent picks up the same ANTHROPIC_API_KEY.
+# Values already set in the shell win over .env.
+ENV_FILE = Path(__file__).parent / ".env"
+try:
+    from dotenv import load_dotenv
+    load_dotenv(ENV_FILE)
+except ImportError:  # python-dotenv not installed: minimal fallback parser
+    if ENV_FILE.exists():
+        for line in ENV_FILE.read_text().splitlines():
+            key, sep, value = line.partition("=")
+            if sep and not key.strip().startswith("#"):
+                os.environ.setdefault(key.strip(), value.strip().strip("'\""))
 
 PORT = int(os.environ.get("PORT", 8765))
 STATIC = Path(__file__).parent / "static"
