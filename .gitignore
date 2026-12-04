@@ -1,3 +1,16 @@
-.venv/
+# Per-person state: each collaborator creates their own agents/environment in the
+# shared workspace, so these IDs must not be shared through git.
+.specialist_ids.json
+.coordinator_id
+.environment_id
+.skill_ids.json
+.last_session_id
+
+# Generated deliverables and secrets
+outputs/
+.env
+
+# Python
 __pycache__/
-.claude/
+*.pyc
+.venv/
