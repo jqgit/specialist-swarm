@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bon Voyagents · Watson &amp; Bain</title>
+<style>
+  :root {
+    --bg: #0d1117; --panel: #161b22; --panel2: #1c232d; --line: #2d3643;
+    --text: #e6edf3; --muted: #8b98a8; --accent: #4cc2ff; --ok: #3fb950;
+    --warn: #f0b429; --err: #f85149; --coord: #b78cff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  header { display: flex; align-items: center; gap: 20px; padding: 14px 24px;
+           border-bottom: 1px solid var(--line); background: var(--panel); }
+  header h1 { margin: 0; font-size: 22px; letter-spacing: .3px; }
+  header h1 span { color: var(--accent); }
+  .sub { color: var(--muted); font-size: 13px; }
+  .phases { display: flex; gap: 6px; margin-left: auto; }
+  .phase { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line);
+           color: var(--muted); font-size: 13px; white-space: nowrap; transition: all .3s; }
+  .phase.active { border-color: var(--accent); color: var(--text); background: #12324a;
+                  box-shadow: 0 0 12px #4cc2ff55; }
+  .phase.done { border-color: var(--ok); color: var(--ok); }
+  .timer { font-variant-numeric: tabular-nums; font-size: 20px; font-weight: 600;
+           min-width: 70px; text-align: right; }
+
+  main { display: grid; grid-template-columns: 320px 1fr; gap: 18px; padding: 18px 24px; }
+  aside { display: flex; flex-direction: column; gap: 14px; }
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  .box h2 { margin: 0 0 10px; font-size: 13px; text-transform: uppercase;
+            letter-spacing: 1px; color: var(--muted); }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 8px 0 3px; }
+  input, textarea { width: 100%; background: var(--bg); border: 1px solid var(--line);
+                    color: var(--text); border-radius: 8px; padding: 8px 10px; font: inherit; }
+  textarea { resize: vertical; min-height: 54px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .mode { display: flex; background: var(--bg); border: 1px solid var(--line);
+          border-radius: 8px; overflow: hidden; margin-top: 12px; }
+  .mode button { flex: 1; background: none; border: 0; color: var(--muted); padding: 8px;
+                 font: inherit; cursor: pointer; }
+  .mode button.on { background: var(--panel2); color: var(--text); font-weight: 600; }
+  .mode button:disabled { opacity: .4; cursor: not-allowed; }
+  #go { width: 100%; margin-top: 12px; padding: 12px; border: 0; border-radius: 10px;
+        background: linear-gradient(90deg, #2f81f7, #8b5cf6); color: white;
+        font-size: 16px; font-weight: 700; cursor: pointer; }
+  #go:disabled { opacity: .5; cursor: progress; }
+  #modeNote { font-size: 12px; color: var(--muted); margin-top: 6px; }
+
+  #log { font: 12px/1.5 ui-monospace, Menlo, monospace; max-height: 300px; overflow-y: auto; }
+  #log div { padding: 2px 0; border-bottom: 1px dashed #222b36; }
+  #log .ts { color: var(--muted); margin-right: 6px; }
+
+  /* Swarm board */
+  #board { position: relative; }
+  #wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+  #wires line { stroke: var(--line); stroke-width: 2; }
+  #wires line.hot { stroke: var(--accent); stroke-dasharray: 6 6; animation: dash .6s linear infinite; }
+  @keyframes dash { to { stroke-dashoffset: -12; } }
+  .packet { fill: var(--accent); filter: drop-shadow(0 0 6px var(--accent)); }
+
+  .tier { display: grid; gap: 14px; position: relative; z-index: 1; }
+  .tier + .tier { margin-top: 46px; }
+  .t1 { grid-template-columns: minmax(0, 560px); justify-content: center; }
+  .t2 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .t3 { grid-template-columns: minmax(0, 560px); justify-content: center; }
+
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+          display: flex; flex-direction: column; min-height: 120px; transition: border-color .3s, box-shadow .3s; }
+  .card .hd { display: flex; align-items: center; gap: 8px; padding: 10px 12px;
+              border-bottom: 1px solid var(--line); }
+  .card .ic { font-size: 22px; }
+  .card .nm { font-weight: 700; }
+  .card .rl { font-size: 11px; color: var(--muted); }
+  .pill { margin-left: auto; font-size: 11px; padding: 2px 8px; border-radius: 999px;
+          background: var(--panel2); color: var(--muted); white-space: nowrap; }
+  .card .bd { padding: 10px 12px; font-size: 13px; overflow-y: auto; max-height: 230px; flex: 1; }
+  .card.coord .bd { max-height: 170px; }
+  .card.working { border-color: var(--warn); box-shadow: 0 0 18px #f0b42933; }
+  .card.working .pill { background: #3a2f0d; color: var(--warn); }
+  .card.working .pill::before { content: "● "; animation: blink 1s infinite; }
+  .card.done { border-color: #2a5c34; }
+  .card.done .pill { background: #12301a; color: var(--ok); }
+  .card.error { border-color: var(--err); }
+  .card.error .pill { color: var(--err); }
+  .card.coord .nm { color: var(--coord); }
+  @keyframes blink { 50% { opacity: .2; } }
+  .placeholder { color: var(--muted); font-style: italic; }
+
+  #finalWrap { margin-top: 22px; display: none; }
+  #finalWrap.show { display: block; }
+  #final { background: linear-gradient(180deg, #1a2030, var(--panel)); border: 1px solid #4a3d7a;
+           border-radius: 14px; padding: 6px 24px 18px; font-size: 15px; }
+  #finalWrap h2.title { font-size: 20px; margin: 0 0 10px; color: var(--coord); }
+
+  /* markdown */
+  .md h2 { font-size: 17px; margin: 14px 0 6px; color: var(--accent); }
+  .md h3 { font-size: 15px; margin: 12px 0 4px; }
+  .md h4 { font-size: 14px; margin: 10px 0 4px; }
+  .md p { margin: 6px 0; }
+  .md ul, .md ol { margin: 4px 0; padding-left: 20px; }
+  .md li { margin: 2px 0; }
+  .md table { border-collapse: collapse; margin: 6px 0; width: 100%; }
+  .md td, .md th { border: 1px solid var(--line); padding: 3px 8px; text-align: left; }
+  .md strong { color: #fff; }
+  #final .md ul { columns: 1; }
+
+  @media (max-width: 1300px) { .t2 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 1000px) {
+    header { flex-wrap: wrap; }
+    .phases { margin-left: 0; flex-wrap: wrap; }
+    main { grid-template-columns: 1fr; }
+    .t2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #log { max-height: 140px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>✈️ Bon <span>Voyagents</span></h1>
+    <div class="sub">by <strong>Watson &amp; Bain</strong> · 1 coordinator · 5 parallel specialists · 1 budget check · <span id="modelName"></span></div>
+  </div>
+  <div class="phases">
+    <div class="phase" data-p="1">1 · Brief</div>
+    <div class="phase" data-p="2">2 · Specialists (parallel)</div>
+    <div class="phase" data-p="3">3 · Budget check</div>
+    <div class="phase" data-p="4">4 · Itinerary</div>
+  </div>
+  <div class="timer" id="timer">0.0s</div>
+</header>
+
+<main>
+  <aside>
+    <form class="box" id="form">
+      <h2>Trip request</h2>
+      <div class="row">
+        <div><label>From</label><input name="origin" value="New York"></div>
+        <div><label>To</label><input name="destination" value="Lisbon, Portugal"></div>
+      </div>
+      <div class="row">
+        <div><label>Depart</label><input name="start" type="date" value="2027-04-10"></div>
+        <div><label>Return</label><input name="end" type="date" value="2027-04-15"></div>
+      </div>
+      <div class="row">
+        <div><label>Travellers</label><input name="travelers" type="number" min="1" value="2"></div>
+        <div><label>Budget (USD)</label><input name="budget" type="number" min="0" step="100" value="5000"></div>
+      </div>
+      <label>Interests / notes</label>
+      <textarea name="interests">food, history, a day trip to the coast, not too rushed</textarea>
+      <div class="mode">
+        <button type="button" data-mode="live" id="liveBtn">Live (Claude)</button>
+        <button type="button" data-mode="demo" id="demoBtn">Demo (scripted)</button>
+      </div>
+      <div id="modeNote"></div>
+      <button id="go" type="submit">🚀 Launch the swarm</button>
+    </form>
+    <div class="box">
+      <h2>Event stream</h2>
+      <div id="log"><div class="placeholder">Waiting for a trip…</div></div>
+    </div>
+  </aside>
+
+  <section>
+    <div id="board">
+      <svg id="wires"></svg>
+      <div class="tier t1" id="tier1"></div>
+      <div class="tier t2" id="tier2"></div>
+      <div class="tier t3" id="tier3"></div>
+    </div>
+    <div id="finalWrap">
+      <div id="final"><h2 class="title" style="margin-top:14px">🧭 Your trip plan, from the Trip Lead</h2>
+        <div class="md" id="finalBody"></div></div>
+    </div>
+  </section>
+</main>
+
+<script>
+let roster = [], mode = "demo", hasCreds = false, es = null, t0 = 0, timerId = null;
+const text = {};  // agent key -> accumulated markdown
+
+// ---------- tiny markdown renderer ----------
+function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+function inline(s) {
+  return esc(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+               .replace(/(^|[^*])\*([^*]+)\*/g, "$1<em>$2</em>")
+               .replace(/`([^`]+)`/g, "<code>$1</code>");
+}
+function md(src) {
+  const lines = src.split("\n"); let out = "", list = null, table = [];
+  const closeList = () => { if (list) { out += `</${list}>`; list = null; } };
+  const flushTable = () => {
+    if (!table.length) return;
+    const rows = table.filter(r => !/^\s*\|?\s*:?-{2,}/.test(r));
+    out += "<table>" + rows.map((r, i) => {
+      const cells = r.trim().replace(/^\||\|$/g, "").split("|");
+      const tag = i === 0 ? "th" : "td";
+      return "<tr>" + cells.map(c => `<${tag}>${inline(c.trim())}</${tag}>`).join("") + "</tr>";
+    }).join("") + "</table>";
+    table = [];
+  };
+  for (const raw of lines) {
+    const l = raw.trimEnd();
+    if (/^\s*\|/.test(l)) { closeList(); table.push(l); continue; } else flushTable();
+    let m;
+    if ((m = l.match(/^(#{1,4})\s+(.*)/))) { closeList(); const h = Math.min(m[1].length + 1, 4); out += `<h${h}>${inline(m[2])}</h${h}>`; }
+    else if ((m = l.match(/^\s*[-*•]\s+(.*)/))) { if (list !== "ul") { closeList(); out += "<ul>"; list = "ul"; } out += `<li>${inline(m[1])}</li>`; }
+    else if ((m = l.match(/^\s*\d+[.)]\s+(.*)/))) { if (list !== "ol") { closeList(); out += "<ol>"; list = "ol"; } out += `<li>${inline(m[1])}</li>`; }
+    else if (l.trim() === "") { closeList(); }
+    else { closeList(); out += `<p>${inline(l)}</p>`; }
+  }
+  closeList(); flushTable();
+  return out;
+}
+
+// ---------- board ----------
+function card(a, cls = "") {
+  return `<div class="card ${cls}" id="card-${a.key}">
+    <div class="hd"><span class="ic">${a.icon}</span>
+      <div><div class="nm">${a.name}</div><div class="rl">${a.role}</div></div>
+      <span class="pill" id="pill-${a.key}">idle</span></div>
+    <div class="bd md" id="body-${a.key}"><div class="placeholder">Standing by</div></div></div>`;
+}
+function buildBoard() {
+  const by = k => roster.find(a => a.key === k);
+  document.getElementById("tier1").innerHTML = card(by("coordinator"), "coord");
+  document.getElementById("tier2").innerHTML = roster
+    .filter(a => !["coordinator", "budget"].includes(a.key)).map(a => card(a)).join("");
+  document.getElementById("tier3").innerHTML = card(by("budget"));
+  drawWires();
+}
+function center(key, edge) {
+  const b = document.getElementById("board").getBoundingClientRect();
+  const r = document.getElementById("card-" + key).getBoundingClientRect();
+  return { x: r.left - b.left + r.width / 2, y: (edge === "top" ? r.top : r.bottom) - b.top };
+}
+function wirePts(src, dst) {
+  // coordinator sits above specialists; budget sits below them
+  const order = k => k === "coordinator" ? 0 : k === "budget" ? 2 : 1;
+  const [a, b] = order(src) < order(dst) ? [src, dst] : [dst, src];
+  if (a === "coordinator" && b === "budget") return [center(a, "bottom"), center(b, "top")];
+  return [center(a, "bottom"), center(b, "top")];
+}
+function drawWires() {
+  const svg = document.getElementById("wires"); svg.innerHTML = "";
+  const specs = roster.filter(a => !["coordinator", "budget"].includes(a.key)).map(a => a.key);
+  const pairs = specs.map(k => ["coordinator", k]).concat(specs.map(k => [k, "budget"]));
+  for (const [s, d] of pairs) {
+    const [p, q] = wirePts(s, d);
+    svg.insertAdjacentHTML("beforeend",
+      `<line id="w-${s}-${d}" x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}"/>`);
+  }
+}
+function wireFor(src, dst) {
+  if (dst === "budget" && src === "coordinator") return null;
+  if (src === "budget" || dst === "budget") return null;
+  const spec = src === "coordinator" ? dst : src;
+  return document.getElementById(`w-coordinator-${spec}`);
+}
+function packet(src, dst) {
+  const svg = document.getElementById("wires");
+  let pts;
+  if ((src === "coordinator" && dst === "budget") || (src === "budget" && dst === "coordinator")) {
+    // fly down the middle (through the specialists' row)
+    pts = [center("coordinator", "bottom"), center("budget", "top")];
+    if (src === "budget") pts.reverse();
+    // light up every specialist→budget wire while the budget analyst reads reports
+    document.querySelectorAll('#wires line[id$="-budget"]').forEach(l => {
+      l.classList.add("hot"); setTimeout(() => l.classList.remove("hot"), 1500);
+    });
+  } else {
+    const [p, q] = wirePts(src, dst);
+    pts = src === "coordinator" ? [p, q] : [q, p];
+  }
+  const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+  c.setAttribute("r", 6); c.setAttribute("class", "packet"); svg.appendChild(c);
+  const start = performance.now(), dur = 700;
+  (function step(now) {
+    const k = Math.min((now - start) / dur, 1);
+    c.setAttribute("cx", pts[0].x + (pts[1].x - pts[0].x) * k);
+    c.setAttribute("cy", pts[0].y + (pts[1].y - pts[0].y) * k);
+    if (k < 1) requestAnimationFrame(step); else c.remove();
+  })(start);
+}
+
+// ---------- events ----------
+function setStatus(key, state) {
+  if (key === "final") { if (state === "working") showFinal(); return; }
+  const c = document.getElementById("card-" + key); if (!c) return;
+  c.classList.remove("working", "done", "error"); c.classList.add(state);
+  document.getElementById("pill-" + key).textContent =
+    { working: "working", done: "done ✓", error: "error" }[state] || state;
+  const w = wireFor(key, "coordinator");
+  if (w) w.classList.toggle("hot", state === "working");
+  if (key === "coordinator" && state === "working" && text.coordinator) text.coordinator += "";
+}
+function showFinal() {
+  document.getElementById("finalWrap").classList.add("show");
+  setStatus("coordinator", "working");
+}
+function addDelta(key, t) {
+  text[key] = (text[key] || "") + t;
+  const el = document.getElementById(key === "final" ? "finalBody" : "body-" + key);
+  el.innerHTML = md(text[key]);
+  if (key === "final") { if (text[key].length < 60) el.scrollIntoView({ behavior: "smooth", block: "start" }); }
+  else el.scrollTop = el.scrollHeight;
+}
+function log(msg) {
+  const el = document.getElementById("log");
+  if (el.querySelector(".placeholder")) el.innerHTML = "";
+  el.insertAdjacentHTML("beforeend",
+    `<div><span class="ts">${((performance.now() - t0) / 1000).toFixed(1)}s</span>${esc(msg)}</div>`);
+  el.scrollTop = el.scrollHeight;
+}
+function setPhase(p) {
+  document.querySelectorAll(".phase").forEach(el => {
+    const n = +el.dataset.p;
+    el.classList.toggle("active", n === p); el.classList.toggle("done", n < p);
+  });
+}
+
+function reset() {
+  for (const k in text) delete text[k];
+  buildBoard();
+  document.getElementById("finalWrap").classList.remove("show");
+  document.getElementById("finalBody").innerHTML = "";
+  document.getElementById("log").innerHTML = "";
+  setPhase(0);
+}
+
+function launch(e) {
+  e.preventDefault();
+  if (es) es.close();
+  reset();
+  const params = new URLSearchParams(new FormData(document.getElementById("form")));
+  params.set("mode", mode);
+  document.getElementById("go").disabled = true;
+  t0 = performance.now();
+  clearInterval(timerId);
+  timerId = setInterval(() => document.getElementById("timer").textContent =
+    ((performance.now() - t0) / 1000).toFixed(1) + "s", 100);
+  log(`Swarm launched (${mode} mode)`);
+  es = new EventSource("/api/run?" + params);
+  es.onmessage = m => {
+    const ev = JSON.parse(m.data);
+    if (ev.type === "status") setStatus(ev.agent, ev.state);
+    else if (ev.type === "delta") addDelta(ev.agent, ev.text);
+    else if (ev.type === "log") log(ev.msg);
+    else if (ev.type === "phase") { setPhase(ev.phase); log("▶ " + ev.label); }
+    else if (ev.type === "handoff") packet(ev.src, ev.dst);
+    else if (ev.type === "fatal") { log("ERROR: " + ev.msg); finish(); }
+    else if (ev.type === "finished") { setPhase(5); log("Swarm finished"); finish(); }
+  };
+  es.onerror = () => { log("Connection closed"); finish(); };
+}
+function finish() {
+  if (es) { es.close(); es = null; }
+  clearInterval(timerId);
+  document.getElementById("go").disabled = false;
+}
+
+function setMode(m) {
+  mode = m;
+  document.getElementById("liveBtn").classList.toggle("on", m === "live");
+  document.getElementById("demoBtn").classList.toggle("on", m === "demo");
+  document.getElementById("modeNote").textContent = m === "live"
+    ? "Real Claude calls: specialists run in parallel threads."
+    : hasCreds ? "Scripted replay: no API calls, safe for flaky wifi."
+               : "No API key found on the server, so demo mode only. Set ANTHROPIC_API_KEY and restart for live.";
+}
+
+(async function init() {
+  const cfg = await (await fetch("/api/config")).json();
+  roster = cfg.roster; hasCreds = cfg.has_credentials;
+  document.getElementById("modelName").textContent = cfg.model;
+  document.getElementById("liveBtn").disabled = !hasCreds;
+  document.querySelectorAll(".mode button").forEach(b => b.onclick = () => setMode(b.dataset.mode));
+  setMode(hasCreds ? "live" : "demo");
+  buildBoard();
+  document.getElementById("form").onsubmit = launch;
+  window.addEventListener("resize", drawWires);
+})();
+</script>
+</body>
+</html>
