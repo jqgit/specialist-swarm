@@ -23,7 +23,7 @@ def _fmt(t: str, trip: dict) -> str:
     total = flights + lodging + acts + food + local
     diff = b - total
     return t.format(
-        city=city, dest=trip["destination"], origin=trip["origin"], n=n, p=p,
+        city=city, dest=trip["destination"], origin=trip["origin"], n=n, p=p, lastday=n + 1,
         start=trip["start"], end=trip["end"], budget=f"{b:,}",
         interests=trip["interests"] or "a bit of everything",
         flights=f"{flights:,}", lodging=f"{lodging:,}", acts=f"{acts:,}",
@@ -122,7 +122,7 @@ ESTIMATED LOCAL TRANSPORT TOTAL: ${local}""",
 - Full-day excursion out of the city.
 - Late, relaxed dinner back in town.
 
-### Days 4-{n}: Your pace
+### Days 4-{lastday}: Your pace
 - Food market crawl and the hidden-gem craft street.
 - Final night: chef's tasting menu and the splurge hotel.
 
@@ -166,14 +166,19 @@ def _structured(key: str, trip: dict):
             "address": "1 Placeholder Street", "nightly_rate": 165,
             "notes": "Breakfast included; refundable rate"}]}
     if key == "activities":
+        def day(k):  # trip day k (1 = departure day), matching the demo itinerary
+            try:
+                return (date.fromisoformat(start) + timedelta(days=min(k, n) - 1)).isoformat()
+            except ValueError:
+                return start
         return {**base, "total_estimate": 95 * p * min(n, 5),
                 "summary": f"Five must-dos in and around {city}, matched to the travellers' interests.",
                 "items": [
-                    {"name": "Old-town walking tour", "date": start, "cost_per_person": 25, "book_ahead": True, "why": "Best intro to the city"},
-                    {"name": "Landmark skip-the-line visit", "date": start, "cost_per_person": 20, "book_ahead": True, "why": "Signature sight"},
-                    {"name": "Food market crawl", "date": start, "cost_per_person": 60, "book_ahead": False, "why": "Matches food interest"},
-                    {"name": "Day trip out of the city", "date": start, "cost_per_person": 90, "book_ahead": True, "why": "Change of pace"},
-                    {"name": "Sunset viewpoint", "date": start, "cost_per_person": 0, "book_ahead": False, "why": "Free and memorable"}]}
+                    {"name": "Old-town walking tour", "date": day(2), "cost_per_person": 25, "book_ahead": True, "why": "Best intro to the city"},
+                    {"name": "Landmark skip-the-line visit", "date": day(3), "cost_per_person": 20, "book_ahead": True, "why": "Signature sight"},
+                    {"name": "Sunset viewpoint", "date": day(3), "cost_per_person": 0, "book_ahead": False, "why": "Free and memorable"},
+                    {"name": "Day trip out of the city", "date": day(4), "cost_per_person": 90, "book_ahead": True, "why": "Change of pace"},
+                    {"name": "Food market crawl", "date": day(5), "cost_per_person": 60, "book_ahead": False, "why": "Matches food interest"}]}
     if key == "food":
         return {**base, "total_estimate": 70 * p * n,
                 "dishes": ["Signature street snack", "Slow-cooked local stew", "Classic pastry and coffee"],
