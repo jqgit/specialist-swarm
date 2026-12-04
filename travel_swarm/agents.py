@@ -12,6 +12,45 @@ Edit the system prompts here to change how each specialist behaves.
 
 MODEL = "claude-opus-5-5"
 
+JSON_RULE = (
+    "\n\nAFTER your short bullets, end with ONE fenced ```json block holding the "
+    "structured data below and nothing after it. Use valid JSON only (double "
+    "quotes, no comments, no trailing commas). Dates are YYYY-MM-DD, times are "
+    "24h HH:MM. All data is PLACEHOLDER for now: invent realistic-looking values "
+    "but always set \"placeholder\": true. Schema:\n"
+)
+
+FLIGHTS_SCHEMA = (
+    '{"placeholder": true, "currency": "USD", "total_estimate": 0,\n'
+    ' "outbound": {"date": "", "departure_time": "", "departure_airport": "", '
+    '"flight_numbers": [""], "arrival_date": "", "arrival_time": "", "arrival_airport": ""},\n'
+    ' "return": {"date": "", "departure_time": "", "departure_airport": "", '
+    '"flight_numbers": [""], "arrival_date": "", "arrival_time": "", "arrival_airport": ""}}'
+)
+
+HOTELS_SCHEMA = (
+    '{"placeholder": true, "currency": "USD", "total_estimate": 0,\n'
+    ' "stays": [{"name": "", "check_in": "", "check_out": "", "nights": 0, '
+    '"neighbourhood": "", "address": "", "nightly_rate": 0, "notes": ""}]}'
+)
+
+ACTIVITIES_SCHEMA = (
+    '{"placeholder": true, "currency": "USD", "total_estimate": 0, "summary": "",\n'
+    ' "items": [{"name": "", "date": "", "cost_per_person": 0, "book_ahead": true, "why": ""}]}'
+)
+
+FOOD_SCHEMA = (
+    '{"placeholder": true, "currency": "USD", "total_estimate": 0,\n'
+    ' "dishes": [""], "places": [{"name": "", "price_per_person": 0, "note": ""}], '
+    '"etiquette": ""}'
+)
+
+LOGISTICS_SCHEMA = (
+    '{"placeholder": true, "currency": "USD", "total_estimate": 0,\n'
+    ' "entry_requirements": "", "weather_and_packing": "", "airport_transfer": "", '
+    '"getting_around": "", "money": "", "safety": ""}'
+)
+
 COORDINATOR = {
     "key": "coordinator",
     "name": "Trip Lead",
@@ -32,8 +71,9 @@ SPECIALISTS = [
             "with typical economy round-trip fare per person (USD estimate), "
             "best departure times, and one money-saving tip. "
             "End with a line 'ESTIMATED FLIGHT TOTAL: $X' for the whole party. "
-            "Prices are realistic estimates, not live quotes. Max ~180 words, "
-            "use short markdown bullets."
+            "Prices are realistic estimates, not live quotes. Max ~120 words, "
+            "use short markdown bullets. Cover BOTH directions (outbound and return)."
+            + JSON_RULE + FLIGHTS_SCHEMA
         ),
     },
     {
@@ -47,7 +87,9 @@ SPECIALISTS = [
             "trip and why, 2 hotel options (one value, one splurge) with typical "
             "nightly rate (USD estimate), and one booking tip. "
             "End with a line 'ESTIMATED LODGING TOTAL: $X' for the whole stay. "
-            "Prices are realistic estimates. Max ~180 words, short markdown bullets."
+            "Prices are realistic estimates. Max ~120 words, short markdown bullets. "
+            "Put the recommended stay(s) in the JSON; include check-in and check-out dates."
+            + JSON_RULE + HOTELS_SCHEMA
         ),
     },
     {
@@ -61,7 +103,8 @@ SPECIALISTS = [
             "interests, each with a one-line why, typical cost per person and "
             "whether to book ahead. Add one hidden gem. "
             "End with a line 'ESTIMATED ACTIVITIES TOTAL: $X' for the party. "
-            "Max ~180 words, short markdown bullets."
+            "Max ~120 words, short markdown bullets."
+            + JSON_RULE + ACTIVITIES_SCHEMA
         ),
     },
     {
@@ -74,7 +117,8 @@ SPECIALISTS = [
             "Recommend: 3 dishes they must try, 3 places to eat (mix of cheap "
             "and special-occasion), and one dining etiquette or tipping note. "
             "End with a line 'ESTIMATED FOOD TOTAL: $X' for the party for the "
-            "whole trip. Max ~160 words, short markdown bullets."
+            "whole trip. Max ~110 words, short markdown bullets."
+            + JSON_RULE + FOOD_SCHEMA
         ),
     },
     {
@@ -89,7 +133,8 @@ SPECIALISTS = [
             "transfer options, best way to get around, currency/payment tips, "
             "and one safety note. "
             "End with a line 'ESTIMATED LOCAL TRANSPORT TOTAL: $X' for the party. "
-            "Max ~180 words, short markdown bullets."
+            "Max ~120 words, short markdown bullets."
+            + JSON_RULE + LOGISTICS_SCHEMA
         ),
     },
 ]

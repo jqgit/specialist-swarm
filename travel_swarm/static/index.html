@@ -89,6 +89,19 @@
   @keyframes blink { 50% { opacity: .2; } }
   .placeholder { color: var(--muted); font-style: italic; }
 
+  #dataWrap { margin-top: 22px; display: none; }
+  #dataWrap.show { display: block; }
+  #dataWrap .bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  #dataWrap h2 { margin: 0; font-size: 18px; }
+  #dlBtn { background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+  #dlBtn:disabled { opacity: .5; cursor: default; }
+  .sect { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 4px 16px 12px; margin-bottom: 12px; }
+  .sect h3 { font-size: 15px; margin: 10px 0 6px; color: var(--accent); }
+  .sect table { border-collapse: collapse; width: 100%; font-size: 13px; margin-bottom: 6px; }
+  .sect td, .sect th { border: 1px solid var(--line); padding: 3px 8px; text-align: left; vertical-align: top; }
+  .sect th { color: var(--muted); font-weight: 600; }
+  .ph { color: var(--muted); font-size: 12px; font-style: italic; }
+
   #finalWrap { margin-top: 22px; display: none; }
   #finalWrap.show { display: block; }
   #final { background: linear-gradient(180deg, #1a2030, var(--panel)); border: 1px solid #4a3d7a;
@@ -169,6 +182,11 @@
       <div class="tier t1" id="tier1"></div>
       <div class="tier t2" id="tier2"></div>
       <div class="tier t3" id="tier3"></div>
+    </div>
+    <div id="dataWrap">
+      <div class="bar"><h2>📋 Trip data</h2>
+        <button id="dlBtn" type="button" disabled>Download JSON</button></div>
+      <div id="dataBody"></div>
     </div>
     <div id="finalWrap">
       <div id="final"><h2 class="title" style="margin-top:14px">🧭 Your trip plan, from the Trip Lead</h2>
@@ -300,10 +318,60 @@ function showFinal() {
   document.getElementById("finalWrap").classList.add("show");
   setStatus("coordinator", "working");
 }
+// ---------- structured trip data ----------
+let tripData = null;
+const v = x => (x === undefined || x === null || x === "") ? "—" : esc(String(x));
+function kv(rows) {
+  return "<table>" + rows.map(([k, val]) => `<tr><th>${k}</th><td>${v(val)}</td></tr>`).join("") + "</table>";
+}
+function legTable(title, l) {
+  if (!l) return "";
+  return `<h3>${title}</h3>` + kv([
+    ["Departs", `${l.date || ""} ${l.departure_time || ""} · ${l.departure_airport || ""}`],
+    ["Flight(s)", (l.flight_numbers || []).join(", ")],
+    ["Arrives", `${l.arrival_date || ""} ${l.arrival_time || ""} · ${l.arrival_airport || ""}`]]);
+}
+function renderData(d) {
+  tripData = d;
+  const ph = o => o && o.placeholder ? '<div class="ph">Placeholder data</div>' : "";
+  let h = "";
+  const f = d.flights;
+  h += `<div class="sect"><h3>✈️ Flights</h3>${f ? ph(f) + legTable("Outbound", f.outbound) + legTable("Return", f.return)
+        + kv([["Estimated total", f.total_estimate]]) : '<div class="ph">No data</div>'}</div>`;
+  const hs = d.hotels;
+  h += `<div class="sect"><h3>🏨 Hotels</h3>${hs ? ph(hs) + "<table><tr><th>Hotel</th><th>Check in</th><th>Check out</th><th>Nights</th><th>Location</th><th>Rate/night</th></tr>"
+        + (hs.stays || []).map(s => `<tr><td>${v(s.name)}</td><td>${v(s.check_in)}</td><td>${v(s.check_out)}</td><td>${v(s.nights)}</td><td>${v(s.neighbourhood)}${s.address ? " · " + esc(s.address) : ""}</td><td>${v(s.nightly_rate)}</td></tr>`).join("")
+        + "</table>" : '<div class="ph">No data</div>'}</div>`;
+  const a = d.activities;
+  h += `<div class="sect"><h3>🎟️ Activities</h3>${a ? ph(a) + `<p>${v(a.summary)}</p><table><tr><th>Activity</th><th>Date</th><th>Cost pp</th><th>Book ahead</th><th>Why</th></tr>`
+        + (a.items || []).map(i => `<tr><td>${v(i.name)}</td><td>${v(i.date)}</td><td>${v(i.cost_per_person)}</td><td>${i.book_ahead ? "yes" : "no"}</td><td>${v(i.why)}</td></tr>`).join("")
+        + "</table>" : '<div class="ph">No data</div>'}</div>`;
+  const ai = d.additional_info || {}, fo = ai.food, lg = ai.logistics;
+  h += `<div class="sect"><h3>ℹ️ Additional info</h3>`
+    + (lg ? kv([["Entry", lg.entry_requirements], ["Weather / packing", lg.weather_and_packing], ["Airport transfer", lg.airport_transfer],
+                ["Getting around", lg.getting_around], ["Money", lg.money], ["Safety", lg.safety]]) : "")
+    + (fo ? kv([["Must-try dishes", (fo.dishes || []).join(", ")],
+                ["Places to eat", (fo.places || []).map(p => `${p.name} (~$${p.price_per_person})`).join("; ")],
+                ["Etiquette", fo.etiquette]]) : "")
+    + (!lg && !fo ? '<div class="ph">No data</div>' : "") + "</div>";
+  document.getElementById("dataBody").innerHTML = h;
+  document.getElementById("dataWrap").classList.add("show");
+  document.getElementById("dlBtn").disabled = false;
+}
+function downloadJson() {
+  if (!tripData) return;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(tripData, null, 2)], { type: "application/json" }));
+  a.download = "trip.json"; a.click(); URL.revokeObjectURL(a.href);
+}
+
+// hide the raw JSON block (even a half-streamed one) from agent cards
+const stripJson = s => s.replace(/```json[\s\S]*?(```|$)/g, "").trim();
+
 function addDelta(key, t) {
   text[key] = (text[key] || "") + t;
   const el = document.getElementById(key === "final" ? "finalBody" : "body-" + key);
-  el.innerHTML = md(text[key]);
+  el.innerHTML = md(stripJson(text[key]));
   if (key === "final") { if (text[key].length < 60) el.scrollIntoView({ behavior: "smooth", block: "start" }); }
   else el.scrollTop = el.scrollHeight;
 }
@@ -326,6 +394,10 @@ function reset() {
   buildBoard();
   document.getElementById("finalWrap").classList.remove("show");
   document.getElementById("finalBody").innerHTML = "";
+  document.getElementById("dataWrap").classList.remove("show");
+  document.getElementById("dataBody").innerHTML = "";
+  document.getElementById("dlBtn").disabled = true;
+  tripData = null;
   document.getElementById("log").innerHTML = "";
   setPhase(0);
 }
@@ -347,6 +419,7 @@ function launch(e) {
     const ev = JSON.parse(m.data);
     if (ev.type === "status") setStatus(ev.agent, ev.state);
     else if (ev.type === "delta") addDelta(ev.agent, ev.text);
+    else if (ev.type === "structured") renderData(ev.data);
     else if (ev.type === "log") log(ev.msg);
     else if (ev.type === "phase") { setPhase(ev.phase); log("▶ " + ev.label); }
     else if (ev.type === "handoff") packet(ev.src, ev.dst);
@@ -380,6 +453,7 @@ function setMode(m) {
   setMode(hasCreds ? "live" : "demo");
   buildBoard();
   document.getElementById("form").onsubmit = launch;
+  document.getElementById("dlBtn").onclick = downloadJson;
   window.addEventListener("resize", drawWires);
 })();
 </script>

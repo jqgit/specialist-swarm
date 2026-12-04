@@ -4,8 +4,10 @@ Text is templated on the trip form so it looks tailored. Numbers are
 illustrative. Live mode replaces all of this with real Claude output.
 """
 
+import json
 import random
 import time
+from datetime import date, timedelta
 
 
 def _fmt(t: str, trip: dict) -> str:
@@ -133,10 +135,71 @@ ESTIMATED LOCAL TRANSPORT TOTAL: ${local}""",
 }
 
 
+def _structured(key: str, trip: dict):
+    """Placeholder structured data for the specialists that emit JSON."""
+    n = int(trip["nights"])
+    p = int(trip["travelers"]) if str(trip["travelers"]).isdigit() else 2
+    city = trip["destination"].split(",")[0]
+    start, end = trip["start"], trip["end"]
+    base = {"placeholder": True, "currency": "USD"}
+    if key == "flights":
+        def next_day(d):
+            try:
+                return (date.fromisoformat(d) + timedelta(days=1)).isoformat()
+            except ValueError:
+                return d
+
+        def leg(d, dep, dep_ap, fn, arr, arr_ap, overnight=False):
+            return {"date": d, "departure_time": dep, "departure_airport": dep_ap,
+                    "flight_numbers": [fn],
+                    "arrival_date": next_day(d) if overnight else d,
+                    "arrival_time": arr, "arrival_airport": arr_ap}
+        return {**base, "total_estimate": 780 * p,
+                "outbound": leg(start, "18:30", f"{trip['origin']} Intl (placeholder)",
+                                "XX 101", "07:15", f"{city} Intl (placeholder)", overnight=True),
+                "return": leg(end, "11:00", f"{city} Intl (placeholder)",
+                              "XX 102", "14:20", f"{trip['origin']} Intl (placeholder)")}
+    if key == "hotels":
+        return {**base, "total_estimate": 210 * n, "stays": [{
+            "name": f"Boutique Hotel {city} (placeholder)", "check_in": start,
+            "check_out": end, "nights": n, "neighbourhood": f"Central {city}",
+            "address": "1 Placeholder Street", "nightly_rate": 165,
+            "notes": "Breakfast included; refundable rate"}]}
+    if key == "activities":
+        return {**base, "total_estimate": 95 * p * min(n, 5),
+                "summary": f"Five must-dos in and around {city}, matched to the travellers' interests.",
+                "items": [
+                    {"name": "Old-town walking tour", "date": start, "cost_per_person": 25, "book_ahead": True, "why": "Best intro to the city"},
+                    {"name": "Landmark skip-the-line visit", "date": start, "cost_per_person": 20, "book_ahead": True, "why": "Signature sight"},
+                    {"name": "Food market crawl", "date": start, "cost_per_person": 60, "book_ahead": False, "why": "Matches food interest"},
+                    {"name": "Day trip out of the city", "date": start, "cost_per_person": 90, "book_ahead": True, "why": "Change of pace"},
+                    {"name": "Sunset viewpoint", "date": start, "cost_per_person": 0, "book_ahead": False, "why": "Free and memorable"}]}
+    if key == "food":
+        return {**base, "total_estimate": 70 * p * n,
+                "dishes": ["Signature street snack", "Slow-cooked local stew", "Classic pastry and coffee"],
+                "places": [
+                    {"name": "Central market food hall", "price_per_person": 15, "note": "Cheap and lively"},
+                    {"name": "Neighbourhood tavern", "price_per_person": 35, "note": "Family-run"},
+                    {"name": "Chef's tasting menu", "price_per_person": 120, "note": "Reserve ahead"}],
+                "etiquette": "Dinner runs late; tipping 5-10% is plenty."}
+    if key == "logistics":
+        return {**base, "total_estimate": 25 * n + 120,
+                "entry_requirements": "Check visa / e-travel rules for US passports; passport valid 6+ months.",
+                "weather_and_packing": "Check forecast a week out; pack layers and walking shoes.",
+                "airport_transfer": "Metro ~$5 or taxi ~$30.",
+                "getting_around": "Walk plus metro; buy a transit card.",
+                "money": "Cards widely accepted; some cash for markets.",
+                "safety": "Low risk; watch for pickpockets on busy trams."}
+    return None
+
+
 def stream(key: str, trip: dict):
     """Yield the scripted text in small chunks with human-ish pacing."""
     time.sleep(random.uniform(0.3, 1.2))
     text = _fmt(SCRIPTS[key], trip)
+    block = _structured(key, trip)
+    if block:
+        text += "\n\n```json\n" + json.dumps(block, indent=2) + "\n```"
     words = text.split(" ")
     for i in range(0, len(words), 3):
         yield " ".join(words[i:i + 3]) + (" " if i + 3 < len(words) else "")
