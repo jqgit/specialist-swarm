@@ -26,6 +26,24 @@ from urllib.parse import parse_qs, urlparse
 import agents
 import demo_script
 
+def load_dotenv(path: Path) -> None:
+    """Read KEY=value lines from a .env file into the environment.
+    A variable that's already set (e.g. via `export`) wins over the file."""
+    if not path.is_file():
+        return
+    for line in path.read_text().splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip().removeprefix("export ").strip()
+        value = value.strip().strip('"').strip("'")
+        if key and value:
+            os.environ.setdefault(key, value)
+
+
+load_dotenv(Path(__file__).parent / ".env")
+
 PORT = int(os.environ.get("PORT", 8765))
 STATIC = Path(__file__).parent / "static"
 FALLBACK_BETA = "server-side-fallback-2026-07-01"

@@ -1,57 +1,111 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bon Voyagents · Watson &amp; Bain</title>
 <style>
-  :root {
+  :root, [data-theme="dark"] {
     --bg: #0d1117; --panel: #161b22; --panel2: #1c232d; --line: #2d3643;
     --text: #e6edf3; --muted: #8b98a8; --accent: #4cc2ff; --ok: #3fb950;
-    --warn: #f0b429; --err: #f85149; --coord: #b78cff;
+    --warn: #f0b429; --err: #f85149; --coord: #b78cff; --strong: #ffffff;
+    --accent-soft: #12324a; --warn-soft: #3a2f0d; --ok-soft: #12301a; --ok-line: #2a5c34;
+    --glow-accent: #4cc2ff55; --glow-warn: #f0b42933; --final-top: #1a2030; --final-line: #4a3d7a;
+    --field: #0d1117; --shadow: none; color-scheme: dark;
+  }
+  [data-theme="light"] {
+    --bg: #f4f6fb; --panel: #ffffff; --panel2: #eef1f6; --line: #d9dfe8;
+    --text: #1b2430; --muted: #5f6b7a; --accent: #0a6fb8; --ok: #1a7f37;
+    --warn: #b7791f; --err: #cf222e; --coord: #7c3aed; --strong: #0b1220;
+    --accent-soft: #e3f1fb; --warn-soft: #fdf1d8; --ok-soft: #e3f5e8; --ok-line: #9fd4ae;
+    --glow-accent: #0a6fb833; --glow-warn: #b7791f33; --final-top: #f3eefe; --final-line: #c9b5f5;
+    --field: #f8fafc; --shadow: 0 1px 3px #0b122014; color-scheme: light;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text);
+  body { margin: 0; background: var(--bg); color: var(--text); transition: background .25s, color .25s;
          font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
   header { display: flex; align-items: center; gap: 20px; padding: 14px 24px;
-           border-bottom: 1px solid var(--line); background: var(--panel); }
+           border-bottom: 1px solid var(--line); background: var(--panel); box-shadow: var(--shadow); }
   header h1 { margin: 0; font-size: 22px; letter-spacing: .3px; }
   header h1 span { color: var(--accent); }
   .sub { color: var(--muted); font-size: 13px; }
   .phases { display: flex; gap: 6px; margin-left: auto; }
   .phase { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line);
            color: var(--muted); font-size: 13px; white-space: nowrap; transition: all .3s; }
-  .phase.active { border-color: var(--accent); color: var(--text); background: #12324a;
-                  box-shadow: 0 0 12px #4cc2ff55; }
+  .phase.active { border-color: var(--accent); color: var(--text); background: var(--accent-soft);
+                  box-shadow: 0 0 12px var(--glow-accent); }
   .phase.done { border-color: var(--ok); color: var(--ok); }
   .timer { font-variant-numeric: tabular-nums; font-size: 20px; font-weight: 600;
            min-width: 70px; text-align: right; }
+  #theme { background: var(--panel2); border: 1px solid var(--line); color: var(--text);
+           border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
 
-  main { display: grid; grid-template-columns: 320px 1fr; gap: 18px; padding: 18px 24px; }
+  main { display: grid; grid-template-columns: 340px 1fr; gap: 18px; padding: 18px 24px; }
   aside { display: flex; flex-direction: column; gap: 14px; }
-  .box { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
-  .box h2 { margin: 0 0 10px; font-size: 13px; text-transform: uppercase;
-            letter-spacing: 1px; color: var(--muted); }
-  label { display: block; font-size: 12px; color: var(--muted); margin: 8px 0 3px; }
-  input, textarea { width: 100%; background: var(--bg); border: 1px solid var(--line);
-                    color: var(--text); border-radius: 8px; padding: 8px 10px; font: inherit; }
-  textarea { resize: vertical; min-height: 54px; }
-  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .mode { display: flex; background: var(--bg); border: 1px solid var(--line);
-          border-radius: 8px; overflow: hidden; margin-top: 12px; }
-  .mode button { flex: 1; background: none; border: 0; color: var(--muted); padding: 8px;
-                 font: inherit; cursor: pointer; }
-  .mode button.on { background: var(--panel2); color: var(--text); font-weight: 600; }
-  .mode button:disabled { opacity: .4; cursor: not-allowed; }
-  #go { width: 100%; margin-top: 12px; padding: 12px; border: 0; border-radius: 10px;
-        background: linear-gradient(90deg, #2f81f7, #8b5cf6); color: white;
-        font-size: 16px; font-weight: 700; cursor: pointer; }
-  #go:disabled { opacity: .5; cursor: progress; }
-  #modeNote { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px;
+         box-shadow: var(--shadow); }
+  .box h2 { margin: 0 0 2px; font-size: 20px; }
+  .hint { color: var(--muted); font-size: 12.5px; margin: 0 0 12px; }
 
-  #log { font: 12px/1.5 ui-monospace, Menlo, monospace; max-height: 300px; overflow-y: auto; }
-  #log div { padding: 2px 0; border-bottom: 1px dashed #222b36; }
-  #log .ts { color: var(--muted); margin-right: 6px; }
+  /* trip form */
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .presets span { font-size: 12px; color: var(--muted); align-self: center; margin-right: 2px; }
+  .chip { border: 1px solid var(--line); background: var(--panel2); color: var(--text);
+          border-radius: 999px; padding: 4px 10px; font: inherit; font-size: 12.5px; cursor: pointer;
+          transition: all .15s; }
+  .chip:hover { border-color: var(--accent); }
+  .chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+
+  .field { margin-bottom: 12px; }
+  .field > label, .lbl { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600;
+                         color: var(--muted); margin: 0 0 5px; text-transform: uppercase; letter-spacing: .5px; }
+  .badge { margin-left: auto; text-transform: none; letter-spacing: 0; font-weight: 600;
+           background: var(--accent-soft); color: var(--accent); border-radius: 999px; padding: 1px 8px; }
+  input, textarea { width: 100%; background: var(--field); border: 1px solid var(--line);
+                    color: var(--text); border-radius: 10px; padding: 9px 11px; font: inherit; }
+  input:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--glow-accent); }
+  textarea { resize: vertical; min-height: 44px; }
+  .route { display: grid; grid-template-columns: 1fr auto 1fr; gap: 6px; align-items: end; }
+  .route .arrow { padding-bottom: 9px; color: var(--muted); font-size: 18px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .money { position: relative; }
+  .money::before { content: "$"; position: absolute; left: 11px; top: 9px; color: var(--muted); }
+  .money input { padding-left: 22px; }
+  .stepper { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 10px;
+             background: var(--field); overflow: hidden; }
+  .stepper button { border: 0; background: none; color: var(--text); width: 36px; height: 38px;
+                    font-size: 18px; cursor: pointer; }
+  .stepper button:hover { background: var(--panel2); }
+  .stepper output { flex: 1; text-align: center; font-weight: 600; }
+  .helper { font-size: 12px; color: var(--muted); margin-top: 5px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+
+  .launch { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 14px; }
+  .mode { display: flex; background: var(--field); border: 1px solid var(--line);
+          border-radius: 10px; padding: 3px; gap: 3px; }
+  .mode button { flex: 1; background: none; border: 0; color: var(--muted); padding: 7px;
+                 font: inherit; font-size: 13px; cursor: pointer; border-radius: 8px; }
+  .mode button.on { background: var(--panel); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px #0003; }
+  .mode button:disabled { opacity: .4; cursor: not-allowed; }
+  #modeNote { font-size: 12px; color: var(--muted); margin-top: 6px; min-height: 16px; }
+  #go { width: 100%; margin-top: 12px; padding: 13px; border: 0; border-radius: 12px;
+        background: linear-gradient(90deg, #2f81f7, #8b5cf6); color: white;
+        font-size: 16px; font-weight: 700; cursor: pointer; transition: transform .1s, filter .15s; }
+  #go:hover { filter: brightness(1.08); }
+  #go:active { transform: scale(.98); }
+  #go:disabled { opacity: .55; cursor: progress; }
+
+  /* behind the scenes log */
+  details.box summary { cursor: pointer; font-weight: 700; list-style: none; display: flex; align-items: center; gap: 8px; }
+  details.box summary::-webkit-details-marker { display: none; }
+  details.box summary::after { content: "▸"; margin-left: auto; color: var(--muted); transition: transform .2s; }
+  details.box[open] summary::after { transform: rotate(90deg); }
+  #log { font-size: 12.5px; max-height: 260px; overflow-y: auto; margin-top: 10px; }
+  #log .ev { display: grid; grid-template-columns: 42px 22px 1fr; gap: 4px; padding: 4px 0;
+             border-bottom: 1px solid var(--line); align-items: start; }
+  #log .ev:last-child { border-bottom: 0; }
+  #log .ts { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 11.5px; padding-top: 1px; }
+  #log .ev.phase-ev { font-weight: 600; color: var(--accent); }
 
   /* Swarm board */
   #board { position: relative; }
@@ -67,7 +121,7 @@
   .t2 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .t3 { grid-template-columns: minmax(0, 560px); justify-content: center; }
 
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow);
           display: flex; flex-direction: column; min-height: 120px; transition: border-color .3s, box-shadow .3s; }
   .card .hd { display: flex; align-items: center; gap: 8px; padding: 10px 12px;
               border-bottom: 1px solid var(--line); }
@@ -78,11 +132,11 @@
           background: var(--panel2); color: var(--muted); white-space: nowrap; }
   .card .bd { padding: 10px 12px; font-size: 13px; overflow-y: auto; max-height: 230px; flex: 1; }
   .card.coord .bd { max-height: 170px; }
-  .card.working { border-color: var(--warn); box-shadow: 0 0 18px #f0b42933; }
-  .card.working .pill { background: #3a2f0d; color: var(--warn); }
+  .card.working { border-color: var(--warn); box-shadow: 0 0 18px var(--glow-warn); }
+  .card.working .pill { background: var(--warn-soft); color: var(--warn); }
   .card.working .pill::before { content: "● "; animation: blink 1s infinite; }
-  .card.done { border-color: #2a5c34; }
-  .card.done .pill { background: #12301a; color: var(--ok); }
+  .card.done { border-color: var(--ok-line); }
+  .card.done .pill { background: var(--ok-soft); color: var(--ok); }
   .card.error { border-color: var(--err); }
   .card.error .pill { color: var(--err); }
   .card.coord .nm { color: var(--coord); }
@@ -104,8 +158,8 @@
 
   #finalWrap { margin-top: 22px; display: none; }
   #finalWrap.show { display: block; }
-  #final { background: linear-gradient(180deg, #1a2030, var(--panel)); border: 1px solid #4a3d7a;
-           border-radius: 14px; padding: 6px 24px 18px; font-size: 15px; }
+  #final { background: linear-gradient(180deg, var(--final-top), var(--panel)); border: 1px solid var(--final-line);
+           border-radius: 14px; padding: 6px 24px 18px; font-size: 15px; box-shadow: var(--shadow); }
   #finalWrap h2.title { font-size: 20px; margin: 0 0 10px; color: var(--coord); }
 
   /* markdown */
@@ -117,8 +171,7 @@
   .md li { margin: 2px 0; }
   .md table { border-collapse: collapse; margin: 6px 0; width: 100%; }
   .md td, .md th { border: 1px solid var(--line); padding: 3px 8px; text-align: left; }
-  .md strong { color: #fff; }
-  #final .md ul { columns: 1; }
+  .md strong { color: var(--strong); }
 
   @media (max-width: 1300px) { .t2 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   @media (max-width: 1000px) {
@@ -143,37 +196,67 @@
     <div class="phase" data-p="4">4 · Itinerary</div>
   </div>
   <div class="timer" id="timer">0.0s</div>
+  <button id="theme" type="button" aria-label="Toggle light or dark mode"></button>
 </header>
 
 <main>
   <aside>
-    <form class="box" id="form">
-      <h2>Trip request</h2>
-      <div class="row">
-        <div><label>From</label><input name="origin" value="New York"></div>
-        <div><label>To</label><input name="destination" value="Lisbon, Portugal"></div>
+    <form class="box" id="form" autocomplete="off">
+      <h2>Where to? 🌍</h2>
+      <p class="hint">Tell the swarm about your trip, or pick an example.</p>
+      <div class="presets" id="presets"><span>Try:</span></div>
+
+      <div class="field route">
+        <div><label class="lbl" for="origin">🛫 From</label><input id="origin" name="origin" value="New York"></div>
+        <div class="arrow">→</div>
+        <div><label class="lbl" for="destination">🛬 To</label><input id="destination" name="destination" value="Lisbon, Portugal"></div>
       </div>
-      <div class="row">
-        <div><label>Depart</label><input name="start" type="date" value="2027-04-10"></div>
-        <div><label>Return</label><input name="end" type="date" value="2027-04-15"></div>
+
+      <div class="field">
+        <div class="lbl">📅 Dates <span class="badge" id="nights"></span></div>
+        <div class="row">
+          <input name="start" type="date" value="2027-04-10" aria-label="Depart">
+          <input name="end" type="date" value="2027-04-15" aria-label="Return">
+        </div>
       </div>
-      <div class="row">
-        <div><label>Travellers</label><input name="travelers" type="number" min="1" value="2"></div>
-        <div><label>Budget (USD)</label><input name="budget" type="number" min="0" step="100" value="5000"></div>
+
+      <div class="field row">
+        <div>
+          <div class="lbl">👥 Travellers</div>
+          <div class="stepper">
+            <button type="button" data-step="-1" aria-label="Fewer travellers">−</button>
+            <output id="travCount">2</output>
+            <button type="button" data-step="1" aria-label="More travellers">+</button>
+          </div>
+          <input type="hidden" name="travelers" id="travelers" value="2">
+        </div>
+        <div>
+          <label class="lbl" for="budget">💵 Budget</label>
+          <div class="money"><input id="budget" name="budget" type="number" min="0" step="250" value="5000"></div>
+        </div>
       </div>
-      <label>Interests / notes</label>
-      <textarea name="interests">food, history, a day trip to the coast, not too rushed</textarea>
-      <div class="mode">
-        <button type="button" data-mode="live" id="liveBtn">Live (Claude)</button>
-        <button type="button" data-mode="demo" id="demoBtn">Demo (scripted)</button>
+      <div class="helper" id="budgetHelp" style="margin:-6px 0 12px"></div>
+
+      <div class="field">
+        <div class="lbl">✨ What are you into?</div>
+        <div class="chips" id="interestChips"></div>
+        <textarea name="notes" id="notes" placeholder="Anything else? e.g. not too rushed, one fancy dinner">a day trip to the coast, not too rushed</textarea>
       </div>
-      <div id="modeNote"></div>
-      <button id="go" type="submit">🚀 Launch the swarm</button>
+
+      <div class="launch">
+        <div class="mode">
+          <button type="button" data-mode="live" id="liveBtn">⚡ Live with Claude</button>
+          <button type="button" data-mode="demo" id="demoBtn">🎬 Demo replay</button>
+        </div>
+        <div id="modeNote"></div>
+        <button id="go" type="submit">🚀 Plan my trip</button>
+      </div>
     </form>
-    <div class="box">
-      <h2>Event stream</h2>
-      <div id="log"><div class="placeholder">Waiting for a trip…</div></div>
-    </div>
+
+    <details class="box" id="logBox" open>
+      <summary>🛰️ Behind the scenes</summary>
+      <div id="log"><div class="placeholder">Agent handoffs will show up here.</div></div>
+    </details>
   </aside>
 
   <section>
@@ -247,6 +330,9 @@ function buildBoard() {
   document.getElementById("tier2").innerHTML = roster
     .filter(a => !["coordinator", "budget"].includes(a.key)).map(a => card(a)).join("");
   document.getElementById("tier3").innerHTML = card(by("budget"));
+  document.getElementById("wires").innerHTML = "";
+  wireObserver.disconnect();
+  document.querySelectorAll("#board .card").forEach(c => wireObserver.observe(c));
   drawWires();
 }
 function center(key, edge) {
@@ -262,15 +348,20 @@ function wirePts(src, dst) {
   return [center(a, "bottom"), center(b, "top")];
 }
 function drawWires() {
-  const svg = document.getElementById("wires"); svg.innerHTML = "";
+  // Creates the lines once, then just moves them, so "hot" state survives
+  // cards growing while text streams in.
+  const svg = document.getElementById("wires");
   const specs = roster.filter(a => !["coordinator", "budget"].includes(a.key)).map(a => a.key);
   const pairs = specs.map(k => ["coordinator", k]).concat(specs.map(k => [k, "budget"]));
   for (const [s, d] of pairs) {
+    if (!document.getElementById("card-" + s) || !document.getElementById("card-" + d)) continue;
     const [p, q] = wirePts(s, d);
-    svg.insertAdjacentHTML("beforeend",
-      `<line id="w-${s}-${d}" x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}"/>`);
+    let l = document.getElementById(`w-${s}-${d}`);
+    if (!l) { l = document.createElementNS("http://www.w3.org/2000/svg", "line"); l.id = `w-${s}-${d}`; svg.appendChild(l); }
+    l.setAttribute("x1", p.x); l.setAttribute("y1", p.y); l.setAttribute("x2", q.x); l.setAttribute("y2", q.y);
   }
 }
+const wireObserver = new ResizeObserver(() => drawWires());
 function wireFor(src, dst) {
   if (dst === "budget" && src === "coordinator") return null;
   if (src === "budget" || dst === "budget") return null;
@@ -375,11 +466,13 @@ function addDelta(key, t) {
   if (key === "final") { if (text[key].length < 60) el.scrollIntoView({ behavior: "smooth", block: "start" }); }
   else el.scrollTop = el.scrollHeight;
 }
-function log(msg) {
+function log(msg, agent = "", cls = "") {
   const el = document.getElementById("log");
   if (el.querySelector(".placeholder")) el.innerHTML = "";
+  const icon = (roster.find(a => a.key === agent) || {}).icon || "•";
   el.insertAdjacentHTML("beforeend",
-    `<div><span class="ts">${((performance.now() - t0) / 1000).toFixed(1)}s</span>${esc(msg)}</div>`);
+    `<div class="ev ${cls}"><span class="ts">${((performance.now() - t0) / 1000).toFixed(1)}s</span>` +
+    `<span>${icon}</span><span>${esc(msg)}</span></div>`);
   el.scrollTop = el.scrollHeight;
 }
 function setPhase(p) {
@@ -408,23 +501,27 @@ function launch(e) {
   reset();
   const params = new URLSearchParams(new FormData(document.getElementById("form")));
   params.set("mode", mode);
+  const picked = [...document.querySelectorAll("#interestChips .chip.on")].map(c => c.dataset.v);
+  const notes = document.getElementById("notes").value.trim();
+  params.set("interests", [picked.join(", "), notes].filter(Boolean).join("; "));
+  params.delete("notes");
   document.getElementById("go").disabled = true;
   t0 = performance.now();
   clearInterval(timerId);
   timerId = setInterval(() => document.getElementById("timer").textContent =
     ((performance.now() - t0) / 1000).toFixed(1) + "s", 100);
-  log(`Swarm launched (${mode} mode)`);
+  log(`Swarm launched (${mode === "live" ? "live" : "demo replay"})`, "", "phase-ev");
   es = new EventSource("/api/run?" + params);
   es.onmessage = m => {
     const ev = JSON.parse(m.data);
     if (ev.type === "status") setStatus(ev.agent, ev.state);
     else if (ev.type === "delta") addDelta(ev.agent, ev.text);
     else if (ev.type === "structured") renderData(ev.data);
-    else if (ev.type === "log") log(ev.msg);
-    else if (ev.type === "phase") { setPhase(ev.phase); log("▶ " + ev.label); }
+    else if (ev.type === "log") log(ev.msg, ev.agent);
+    else if (ev.type === "phase") { setPhase(ev.phase); log(ev.label, "", "phase-ev"); }
     else if (ev.type === "handoff") packet(ev.src, ev.dst);
     else if (ev.type === "fatal") { log("ERROR: " + ev.msg); finish(); }
-    else if (ev.type === "finished") { setPhase(5); log("Swarm finished"); finish(); }
+    else if (ev.type === "finished") { setPhase(5); log("Trip plan ready! 🎉", "", "phase-ev"); finish(); }
   };
   es.onerror = () => { log("Connection closed"); finish(); };
 }
@@ -439,12 +536,69 @@ function setMode(m) {
   document.getElementById("liveBtn").classList.toggle("on", m === "live");
   document.getElementById("demoBtn").classList.toggle("on", m === "demo");
   document.getElementById("modeNote").textContent = m === "live"
-    ? "Real Claude calls: specialists run in parallel threads."
-    : hasCreds ? "Scripted replay: no API calls, safe for flaky wifi."
-               : "No API key found on the server, so demo mode only. Set ANTHROPIC_API_KEY and restart for live.";
+    ? "7 real Claude agents · about 1–2 minutes"
+    : hasCreds ? "Scripted run · no API calls · about 12 seconds"
+               : "No API key on the server, so Demo only. Add one to travel_swarm/.env.";
 }
 
+// ---------- friendlier form ----------
+const INTERESTS = [["🍽️", "Food"], ["🏛️", "History"], ["🎨", "Art"], ["🌿", "Nature"],
+  ["🏖️", "Beaches"], ["🛍️", "Shopping"], ["🌙", "Nightlife"], ["👨‍👩‍👧", "Family-friendly"], ["🧘", "Relaxing"]];
+const PRESETS = [
+  { label: "🇵🇹 Lisbon", destination: "Lisbon, Portugal", interests: ["Food", "History"], notes: "a day trip to the coast, not too rushed" },
+  { label: "🇯🇵 Tokyo", destination: "Tokyo, Japan", interests: ["Food", "Art", "Shopping"], notes: "first time in Japan, want one day in Kyoto" },
+  { label: "🇲🇽 Mexico City", destination: "Mexico City, Mexico", interests: ["Food", "Art", "Nightlife"], notes: "street tacos and a lucha libre night" },
+  { label: "🇮🇸 Reykjavík", destination: "Reykjavík, Iceland", interests: ["Nature", "Relaxing"], notes: "northern lights and hot springs" },
+];
+const $ = id => document.getElementById(id);
+const money = n => "$" + Math.round(n).toLocaleString();
+
+function updateHelpers() {
+  const f = $("form"), s = new Date(f.start.value), e = new Date(f.end.value);
+  const nights = Math.max(1, Math.round((e - s) / 864e5) || 0);
+  $("nights").textContent = `${nights} night${nights === 1 ? "" : "s"}`;
+  const t = +$("travelers").value || 1, b = +$("budget").value || 0;
+  $("budgetHelp").textContent = b ? `≈ ${money(b / t)} per person · ${money(b / nights)} per night for the group` : "";
+}
+function setTravelers(n) {
+  n = Math.min(12, Math.max(1, n));
+  $("travelers").value = n; $("travCount").textContent = n; updateHelpers();
+}
+function setInterests(list) {
+  document.querySelectorAll("#interestChips .chip").forEach(c => c.classList.toggle("on", list.includes(c.dataset.v)));
+}
+function buildForm() {
+  $("interestChips").innerHTML = INTERESTS.map(([i, v]) =>
+    `<button type="button" class="chip" data-v="${v}">${i} ${v}</button>`).join("");
+  $("interestChips").onclick = e => { const c = e.target.closest(".chip"); if (c) c.classList.toggle("on"); };
+  $("presets").insertAdjacentHTML("beforeend", PRESETS.map((p, i) =>
+    `<button type="button" class="chip" data-i="${i}">${p.label}</button>`).join(""));
+  $("presets").onclick = e => {
+    const c = e.target.closest(".chip[data-i]"); if (!c) return;
+    const p = PRESETS[c.dataset.i];
+    $("destination").value = p.destination; $("notes").value = p.notes; setInterests(p.interests);
+    document.querySelectorAll("#presets .chip").forEach(x => x.classList.toggle("on", x === c));
+  };
+  document.querySelectorAll(".stepper button").forEach(b =>
+    b.onclick = () => setTravelers(+$("travelers").value + +b.dataset.step));
+  $("form").addEventListener("input", updateHelpers);
+  setInterests(PRESETS[0].interests);
+  $("presets").querySelector(".chip[data-i='0']").classList.add("on");
+  updateHelpers();
+}
+
+// ---------- light / dark ----------
+function applyTheme(t) {
+  document.documentElement.dataset.theme = t;
+  $("theme").textContent = t === "dark" ? "☀️ Light" : "🌙 Dark";
+  localStorage.setItem("bv-theme", t);
+}
+applyTheme(localStorage.getItem("bv-theme") ||
+  (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"));
+$("theme").onclick = () => applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+
 (async function init() {
+  buildForm();
   const cfg = await (await fetch("/api/config")).json();
   roster = cfg.roster; hasCreds = cfg.has_credentials;
   document.getElementById("modelName").textContent = cfg.model;
