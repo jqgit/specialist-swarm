@@ -15,6 +15,7 @@ import json
 import os
 import queue
 import random
+import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -54,6 +55,21 @@ def has_credentials() -> bool:
     return (Path.home() / ".config" / "anthropic").exists()
 
 
+JSON_FENCE = re.compile(r"```json\s*(.*?)```", re.S)
+
+
+def extract_json(text: str):
+    """Return (parsed_dict_or_None, text_without_json_block)."""
+    matches = list(JSON_FENCE.finditer(text))
+    prose = JSON_FENCE.sub("", text).strip()
+    if not matches:
+        return None, prose
+    try:
+        return json.loads(matches[-1].group(1)), prose
+    except json.JSONDecodeError:
+        return None, prose
+
+
 def trip_text(trip: dict) -> str:
     return (
         f"Travellers: {trip['travelers']} from {trip['origin']}\n"
@@ -71,6 +87,7 @@ class Swarm:
         self.trip = trip
         self.mode = mode
         self.q: queue.Queue = queue.Queue()
+        self.structured: dict = {}
         self.client = None
         if mode == "live":
             from anthropic import Anthropic
@@ -154,7 +171,31 @@ class Swarm:
 
         with ThreadPoolExecutor(max_workers=len(agents.SPECIALISTS)) as pool:
             results = list(pool.map(run_specialist, agents.SPECIALISTS))
-        reports = "\n\n".join(f"### {s['name']}\n{out}" for s, out in results)
+
+        # Pull each specialist's structured JSON out of its reply
+        data, prose = {}, {}
+        for s, out in results:
+            data[s["key"]], prose[s["key"]] = extract_json(out)
+            if data[s["key"]] is None:
+                self.log(f"{s['name']}: no valid JSON block found", s["key"])
+        self.structured = {
+            "trip": self.trip,
+            "flights": data.get("flights"),
+            "hotels": data.get("hotels"),
+            "activities": data.get("activities"),
+            "additional_info": {
+                "food": data.get("food"),
+                "logistics": data.get("logistics"),
+            },
+        }
+        self.emit(type="structured", data=self.structured)
+        self.log("Structured trip data assembled", "coordinator")
+        # Downstream agents read the prose plus compact JSON
+        reports = "\n\n".join(
+            f"### {s['name']}\n{prose[s['key']]}\n"
+            + (f"Data: {json.dumps(data[s['key']])}" if data[s["key"]] else "")
+            for s, _ in results
+        )
 
         # 3. Budget check
         self.emit(type="phase", phase=3, label="Budget Analyst checking the numbers")
@@ -177,6 +218,9 @@ class Swarm:
             f"### Budget Analyst\n{budget}",
             effort="medium", max_tokens=8000,
         )
+        self.structured["budget_summary_markdown"] = budget
+        self.structured["itinerary_markdown"] = final
+        self.emit(type="structured", data=self.structured)
         self.emit(type="status", agent="coordinator", state="done")
         self.log(f"Itinerary ready ✔ ({len(final.split())} words)", "coordinator")
 
