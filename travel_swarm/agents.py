@@ -187,35 +187,34 @@ COORDINATOR_FINAL_SYSTEM = (
 
 
 # ---- Coordination loops (run by server.py) -------------------------------
-# Loop 1, cross-check: after the first parallel round, every specialist reads
-# its teammates' drafts and revises its own so the plan fits together.
-# Loop 2, budget: if the exact total (summed in Python) is over budget, the
+# Specialists work in dependency waves, once each: flights fix the timing,
+# the hotel fixes the base, then everyone else plans around both, in
+# parallel. Each wave sees the settled drafts of the waves before it.
+# (One pass replaces an earlier "draft in parallel, then cross-check" design:
+# same quality, 5 fewer calls.)
+# Budget loop: if the exact total (summed in Python) is over budget, the
 # Trip Lead sends the costliest specialists back with a dollar target.
+
+WAVES = [["flights"], ["hotels"], ["activities", "food", "logistics"]]
 
 MAX_BUDGET_ROUNDS = 2
 
-# Cross-check runs in dependency order: flights fix the timing, the hotel
-# fixes the base, then everyone else plans around both, in parallel.
-# (All five at once let Flights and Hotels each adjust to the other's OLD
-# draft, which left a night with no hotel.)
-CROSS_CHECK_WAVES = [["flights"], ["hotels"], ["activities", "food", "logistics"]]
-
-CROSS_CHECK_TASK = (
-    "Your teammates have filed their drafts (below). Drafts marked SETTLED "
-    "were already revised this round: plan around them, don't contradict "
-    "them. Revise YOUR draft "
-    "so the whole plan fits together. Examples: restaurants and activities near "
-    "the hotel the Hotels specialist chose; nothing big on the arrival day if "
-    "flights land late; the airport transfer goes to the chosen hotel. Keep "
-    "what already works and don't take over a teammate's job.\n"
-    "Everyone revises at the same time, so settle overlaps by lane: if two "
-    "drafts cover the same thing, the owner keeps it and the other drops it. "
+LANES = (
+    "Stay in your lane; if you'd overlap a teammate, leave it to the owner. "
     "Owners: food tours, markets and restaurants = Food & Dining; sights, "
     "tours and day trips = Activities; transfers and transit = Local "
-    "Logistics; where to stay = Hotels; air travel = Flights.\n"
-    "Start your reply with one line: '**Changes:** <what you changed and why, "
-    "naming the teammate>' or '**Changes:** none'. Then give your full revised "
-    "reply in the same format as before, including the closing JSON block."
+    "Logistics; where to stay = Hotels; air travel = Flights."
+)
+
+BUILD_ON_TASK = (
+    "Your teammates below have already settled their parts. Build yours "
+    "around them and don't contradict them. Examples: restaurants and "
+    "activities near the hotel the Hotels specialist chose; nothing big on "
+    "the arrival day if flights land late; the airport transfer goes to the "
+    "chosen hotel.\n" + LANES + "\n"
+    "Start your reply with one line: '**Builds on:** <how your plan fits "
+    "what a named teammate settled>'. Then give your reply in the usual "
+    "format, including the closing JSON block."
 )
 
 BUDGET_CUT_TASK = (

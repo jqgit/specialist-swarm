@@ -206,29 +206,28 @@ def _structured(key: str, trip: dict):
     return None
 
 
-# One-line notes for the scripted cross-check round
-CROSS_CHECK_NOTES = {
-    "flights": "**Changes:** none. Flights land mid-morning, so Activities kept day 1 light.",
-    "hotels": "**Changes:** none. Confirmed the central base the team is now planning around.",
-    "activities": "**Changes:** walking tour now starts from the Hotels pick, and the day trip moved off the arrival day after reading Flights.",
-    "food": "**Changes:** swapped the tavern for one five minutes from the Hotels pick, and put the market food hall on arrival night.",
-    "logistics": "**Changes:** the airport transfer now goes to the Hotels pick, and the transit card covers the Activities day-trip train.",
+# One-line notes for the scripted dependency waves (Flights goes first)
+BUILDS_ON_NOTES = {
+    "hotels": "**Builds on:** Flights lands mid-morning, so I picked a central base with early check-in.",
+    "activities": "**Builds on:** the walking tour starts from the Hotels pick, and day 1 stays light after Flights' arrival.",
+    "food": "**Builds on:** the tavern is five minutes from the Hotels pick, with the market food hall on arrival night.",
+    "logistics": "**Builds on:** the airport transfer goes to the Hotels pick, timed to Flights' arrival.",
 }
 
 
 def stream(key: str, trip: dict, stage: str | None = None,
            target: int | None = None, costs: dict | None = None):
     """Yield the scripted text in small chunks with human-ish pacing.
-    stage="cross_check" or "budget_cut" scripts the two coordination loops."""
-    time.sleep(random.uniform(0.3, 1.2) if stage is None else random.uniform(0.2, 0.5))
+    stage="wave" (building on earlier waves) or "budget_cut" scripts the loops."""
+    time.sleep(random.uniform(0.2, 0.5) if stage == "budget_cut" else random.uniform(0.3, 1.2))
     if stage == "budget_cut" and target is not None:
         costs = {key: target}
     text = _fmt(SCRIPTS[key], trip, costs)
     block = _structured(key, trip)
     if block and costs and key in costs:
         block["total_estimate"] = costs[key]
-    if stage == "cross_check":
-        text = CROSS_CHECK_NOTES.get(key, "**Changes:** none.") + "\n\n" + text
+    if stage == "wave" and key in BUILDS_ON_NOTES:
+        text = BUILDS_ON_NOTES[key] + "\n\n" + text
     elif stage == "budget_cut" and target is not None:
         saved = _costs(trip)[key] - target
         text = (f"**Changes:** swapped to the value options and dropped one paid extra, "
@@ -236,7 +235,7 @@ def stream(key: str, trip: dict, stage: str | None = None,
     if block:
         text += "\n\n```json\n" + json.dumps(block, indent=2) + "\n```"
     # Revisions stream faster so the whole demo stays short
-    step, pause = (3, (0.03, 0.09)) if stage is None else (8, (0.01, 0.03))
+    step, pause = (8, (0.01, 0.03)) if stage == "budget_cut" else (3, (0.03, 0.09))
     words = text.split(" ")
     for i in range(0, len(words), step):
         yield " ".join(words[i:i + step]) + (" " if i + step < len(words) else "")
